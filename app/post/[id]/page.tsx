@@ -1,61 +1,58 @@
-export const revalidate = 0;
+import { notFound } from "next/navigation";
 import PostClient from "./PostClient";
-import { createClient } from "@supabase/supabase-js";
+import { getCollection } from "@/lib/mongodb";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+export const revalidate = 0;
 
-async function getPost(id: string) {
-  const { data, error } = await supabase
-    .from("posts")
-    .select("*")
-    .eq("id", id)
-    .single();
+type PostDoc = {
+  _id: string;
+  hidden?: boolean;
+  id: string;
+  description: string;
+  image_url: string[];
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+  user_id: string;
+};
 
-  if (error) throw new Error(error.message);
-  return data;
+async function getPost(id: string): Promise<PostDoc | null> {
+  const posts = await getCollection<PostDoc>("posts");
+  const post = await posts.findOne({ _id: id, hidden: { $ne: true }, deleted_at: { $exists: false } });
+  return post ? { ...post, id: post._id } : null;
 }
 
-export async function generateMetadata({ params }: any) {
+function baseUrl(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const post = await getPost(id);
+  if (!post) return { title: "Post not found" };
 
-  const ogImage =
-    Array.isArray(post.images) && post.images.length > 0
-      ? post.images[0]
-      : "https://waste2wealth-beta.vercel.app/og-fallback.webp";
+  const images = Array.isArray(post.image_url) ? post.image_url : [];
+  const ogImage = images[0]?.startsWith("/")
+    ? `${baseUrl()}${images[0]}`
+    : images[0] || `${baseUrl()}/og-fallback.webp`;
+  const title = post.description?.slice(0, 100) || "Waste2Wealth post";
 
   return {
-    title: post.description?.slice(0, 100),
-
+    title,
     openGraph: {
-      title: post.description?.slice(0, 100),
-      url: `https://waste2wealth-beta.vercel.app/post/${id}`,
+      title,
+      url: `${baseUrl()}/post/${id}`,
       siteName: "Waste2Wealth",
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: post.title,
-        },
-      ],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
       type: "article",
     },
-
-    twitter: {
-      card: "summary_large_image",
-
-      title: post.description?.slice(0, 100),
-      images: [ogImage],
-    },
+    twitter: { card: "summary_large_image", title, images: [ogImage] },
   };
 }
 
-export default async function Page({ params }: any) {
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const post = await getPost(id);
+  if (!post) notFound();
   return <PostClient post={post} />;
 }

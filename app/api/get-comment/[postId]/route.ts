@@ -1,48 +1,36 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/client";
-
-const supabase = createClient();
+import { getDb } from "@/lib/mongodb";
+import { handleApiError } from "@/lib/api";
 
 export async function GET(
-  req: Request,
-  context: { params: Promise<{ postId: string }> } // params is a Promise
+  _req: Request,
+  { params }: { params: Promise<{ postId: string }> }
 ) {
-  // Await the params before accessing
-  const { postId } = await context.params;
-
-  console.log("Fetched postId:", postId);
-
-  if (!postId) {
-    return NextResponse.json({ error: "PostId is required" }, { status: 400 });
-  }
-
   try {
-    const { data, error } = await supabase
-      .from("comments")
-      .select(
-        `
-        id,
-        content,
-        created_at,
-        user_id,
-        profiles (
-          id,
-          display_name,
-          avatar_url
-        )
-      `
-      )
-      .eq("post_id", postId)
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      console.error("Supabase error:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json(data);
-  } catch (err: any) {
-    console.error("Unexpected error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const { postId } = await params;
+    if (!postId) return NextResponse.json({ error: "PostId is required" }, { status: 400 });
+    const db = await getDb();
+    const comments = await db
+      .collection("comments")
+      .aggregate([
+        { $match: { post_id: postId, deleted_at: { $exists: false } } },
+        { $sort: { created_at: 1 } },
+        {
+          $lookup: {
+            from: "profiles",
+            localField: "user_id",
+            foreignField: "_id",
+            pipeline: [{ $project: { id: 1, display_name: 1, avatar_url: 1 } }],
+            as: "profiles",
+          },
+        },
+        { $unwind: { path: "$profiles", preserveNullAndEmptyArrays: true } },
+      ])
+      .toArray();
+    return NextResponse.json(
+      comments.map(({ _id, ...comment }) => ({ id: _id, ...comment }))
+    );
+  } catch (error) {
+    return handleApiError(error);
   }
 }

@@ -1,25 +1,24 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { usePreferences } from "@/context/PreferencesContext";
 import { useRouter } from "next/navigation";
 
 export function LogoutButton() {
   const router = useRouter();
+  const { t } = usePreferences();
 
   const logout = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" });
     router.push("/auth/login");
-    window.location.href = "/auth/login";
+    router.refresh();
   };
 
   return (
-    <Button
-      className=" border hover:text-eco-primaryLight p-2 sm:inline-flex rounded-full"
+    <button
+      className="app-button secondary"
       onClick={logout}
     >
-      Logout
-    </Button>
+      {t("Sign out")}
+    </button>
   );
 }

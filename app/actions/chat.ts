@@ -1,19 +1,20 @@
 "use server";
 
 import OpenAI from "openai";
-import { createClient } from "@/lib/supabase/server";
+import { getCollection } from "@/lib/mongodb";
 
-const openai = new OpenAI({
-  baseURL: "https://openrouter.ai/api/v1",
-  apiKey: process.env.OPENROUTER_API_KEY,
-});
+import { rateLimit } from "@/lib/rate-limit";
+import type { ChatCompletionContentPart } from "openai/resources/chat/completions";
+import { requireUser } from "@/lib/api";
 
-export async function chatAssistant(formData: FormData, chatHistory: any[]) {
+export async function chatAssistant(formData: FormData, chatHistory: { sender: string; text?: string }[]) {
+  const user = await requireUser();
+  await rateLimit("ai:" + user.id, 20);
+  if (!process.env.OPENROUTER_API_KEY) return { text: "The AI assistant is not configured yet." };
+  const openai = new OpenAI({ baseURL: "https://openrouter.ai/api/v1", apiKey: process.env.OPENROUTER_API_KEY });
   const message = formData.get("message") as string;
   const imageBase64 = formData.get("image") as string | null;
-  const userId = formData.get("userId") as string;
 
-  const supabase = await createClient();
 
   const formattedHistory = chatHistory.slice(-5).map((msg) => ({
     role: (msg.sender === "user" ? "user" : "assistant") as
@@ -22,7 +23,7 @@ export async function chatAssistant(formData: FormData, chatHistory: any[]) {
     content: msg.text || "",
   }));
 
-  const currentMessageContent: any[] = [{ type: "text", text: message }];
+  const currentMessageContent: ChatCompletionContentPart[] = [{ type: "text", text: message }];
 
   if (imageBase64) {
     currentMessageContent.push({
@@ -33,11 +34,9 @@ export async function chatAssistant(formData: FormData, chatHistory: any[]) {
 
   let aiResponse = "";
 
-  //Wrap the API call to prevent 500 Server Crashes
   try {
     const response = await openai.chat.completions.create({
-      model: //"mistralai/mistral-7b-instruct:free", 
-      "meta-llama/llama-3.2-11b-vision-instruct:free", // "google/learnlm-1.5-pro-experimental:free", //"google/gemini-2.0-flash-exp:free",
+      model: process.env.OPENROUTER_MODEL || "openrouter/auto",
       messages: [
         {
           role: "system",
@@ -46,15 +45,14 @@ export async function chatAssistant(formData: FormData, chatHistory: any[]) {
         ...formattedHistory,
         {
           role: "user",
-          content: currentMessageContent as any,
+          content: currentMessageContent,
         },
       ],
       response_format: { type: "json_object" },
     });
     aiResponse = response.choices[0].message.content || "";
-  } catch (error: any) {
+  } catch (error) {
     console.error("AI Provider Error:", error);
-    // Return a safe fallback JSON if the free tier is busy (Error 429)
     return {
       text: JSON.stringify({
         action: "chat",
@@ -64,33 +62,14 @@ export async function chatAssistant(formData: FormData, chatHistory: any[]) {
     };
   }
 
-  let parsed: any;
+  let parsed: { action?: string; response?: string; message?: string; text?: string };
   try {
     parsed = JSON.parse(aiResponse);
   } catch {
     return { text: aiResponse };
   }
 
-  // =========================
-  // CREATE POST
-  // =========================
   if (parsed.action === "create_post" && imageBase64) {
-    // const buffer = Buffer.from(imageBase64.split(",")[1], "base64");
-    // const filePath = `posts/${userId}_${Date.now()}.png`;
-    // const { data: upload, error: uploadError } = await supabase.storage
-    //   .from("post-images")
-    //   .upload(filePath, buffer, { contentType: "image/png" });
-    // if (uploadError) throw uploadError;
-    // const imageUrl = supabase.storage
-    //   .from("post-images")
-    //   .getPublicUrl(upload.path).data.publicUrl;
-    // await supabase.from("posts").insert({
-    //   user_id: userId,
-    //   description: parsed.data?.description || "",
-    //   tags: parsed.data?.tags || [],
-    //   image_url: imageUrl,
-    // });
-    // return { text: "✅ Your eco post has been published successfully!" };
 
     return {
       text: `
@@ -109,52 +88,19 @@ Enjoy creating and sharing beautiful moments
     };
   }
 
-  // =========================
-  // SHOW PRODUCTS
-  // =========================
   if (parsed.action === "show_products") {
-    const { data: products } = await supabase
-      .from("products")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const products = await (await getCollection("products"))
+      .find({})
+      .sort({ created_at: -1 })
+      .toArray();
 
     return {
       text: "🛒 Here are the available products:",
-      products,
+      products: products.map(({ _id, ...product }) => ({ id: _id, ...product })),
     };
   }
 
-  // =========================
-  // BUY POINTS
-  // =========================
   if (parsed.action === "buy_points") {
-    // const declaredAmount = Number(parsed.amount);
-    // if (!declaredAmount || declaredAmount <= 0)
-    //   return {
-    //     text: "💳 Please enter the amount and upload the payment screenshot.",
-    //   };
-    // if (!imageBase64)
-    //   return { text: "❌ Please provide a payment screenshot." };
-    // const verifiedAmount = Number(parsed.verifiedAmount || 0);
-    // if (verifiedAmount !== declaredAmount) {
-    //   return { text: "❌ Screenshot amount mismatch!" };
-    // }
-    // const { data: profile } = await supabase
-    //   .from("profiles")
-    //   .select("points")
-    //   .eq("id", userId)
-    //   .single();
-    // await supabase
-    //   .from("profiles")
-    //   .update({ points: (profile?.points || 0) + declaredAmount })
-    //   .eq("id", userId);
-    // await supabase.from("transactions").insert({
-    //   user_id: userId,
-    //   type: "add",
-    //   amount: declaredAmount,
-    //   status: "approved",
-    // });
-    // return { text: `✅ Payment approved! ${declaredAmount} points added.` };
     return {
       text: `💳 Buy Points – Admin Information
 

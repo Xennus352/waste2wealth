@@ -1,87 +1,14 @@
 "use client";
-
 import { PostData } from "@/types";
-import axios from "axios";
-import { useEffect, useState } from "react";
-import { Triangle } from "react-loader-spinner";
+import { useEffect, useRef } from "react";
+import { usePreferences } from "@/context/PreferencesContext";
+import { useInfiniteRecords } from "@/lib/hooks/use-infinite-records";
+import InfiniteLoader from "./InfiniteLoader";
 import PostCard from "./PostCard";
-import { motion, AnimatePresence } from "framer-motion";
-import Loading from "./Loading";
-type PostCardContainerProps = {
-  currentUserPost?: string;
-  refreshFeed?: boolean;
-};
-const PostCardContainer = ({
-  currentUserPost = "",
-  refreshFeed,
-}: PostCardContainerProps) => {
-  const [posts, setPosts] = useState<PostData[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Fetch posts
-  useEffect(() => {
-    const fetchPosts = async () => {
-      try {
-        const response = await axios.get("/api/get-post");
-        setPosts(response.data);
-      } catch (err: any) {
-        setError(err.message || "Something went wrong");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchPosts();
-  }, [refreshFeed]);
-
-  if (loading) {
-    <Loading/>
-  }
-
-  if (error) return <p>Error: {error}</p>;
-
-  // Ensure posts is always an array
-  const safePosts = Array.isArray(posts) ? posts : [];
-
-  // Filter based on current user ID
-  const filteredPosts =
-    currentUserPost && currentUserPost.trim() !== ""
-      ? safePosts.filter((post) => post.profiles?.id === currentUserPost)
-      : safePosts;
-
-  if (currentUserPost && filteredPosts.length === 0) {
-    return <p className="text-center text-gray-500 py-10">No posts yet</p>;
-  }
-
-  return (
-    <AnimatePresence>
-      <div>
-        {filteredPosts.map((post) => (
-          <motion.div
-            key={post.id}
-            initial={{ opacity: 0, scale: 0.98, height: "auto" }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95, height: 0, margin: 0, padding: 0 }}
-            transition={{
-              opacity: { duration: 0.2 },
-              scale: { duration: 0.2 },
-              height: { duration: 0.25 },
-            }}
-            style={{ overflow: "hidden" }} // helps height animation
-            layout //  makes layout changes smooth
-          >
-            <PostCard
-              post={post}
-              onDelete={(id) => {
-                setPosts((prev) => prev.filter((p) => p.id !== id));
-              }}
-            />
-          </motion.div>
-        ))}
-      </div>
-    </AnimatePresence>
-  );
-};
-
-export default PostCardContainer;
+export default function PostCardContainer({ currentUserPost = "", refreshFeed }: { currentUserPost?: string; refreshFeed?: boolean }) {
+  const { t } = usePreferences();
+  const { records, setRecords, loading, error, hasMore, loadMore, reload } = useInfiniteRecords<PostData>(`/api/get-post?owner=${encodeURIComponent(currentUserPost)}`);
+  const refresh = useRef(refreshFeed);
+  useEffect(() => { if (refresh.current !== refreshFeed) { refresh.current = refreshFeed; reload(); } }, [refreshFeed, reload]);
+  return <div>{records.map(post => <div key={post.id} className="animated-record"><PostCard post={post} onDelete={id => setRecords(previous => previous.filter(item => item.id !== id))} /></div>)}{!loading && !error && !records.length && <p className="text-center text-muted-foreground py-10">{t("No posts yet")}</p>}<InfiniteLoader loading={loading} error={error} hasMore={hasMore} onLoadMore={error && !records.length ? reload : loadMore} /></div>;
+}

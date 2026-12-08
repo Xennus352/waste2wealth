@@ -1,5 +1,6 @@
 "use client";
 
+import { usePreferences } from "@/context/PreferencesContext";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -8,12 +9,9 @@ import {
   Camera,
   Sparkles,
   X,
-  Bot,
-  Zap,
   ShoppingBag,
 } from "lucide-react";
 import { Button } from "../ui/button";
-import { createClient } from "@/lib/supabase/client";
 import Linkify from "linkify-react";
 
 type Message = {
@@ -24,16 +22,11 @@ type Message = {
   model?: string;
   products?: any[];
 };
-declare global {
-  interface Window {
-    puter?: any;
-  }
-}
-
 export default function Assistance({ userId }: { userId: string }) {
+  const { t, language } = usePreferences();
   const [messages, setMessages] = useState<Message[]>([
     {
-      id: Date.now(),
+      id: 0,
       text: "Hello! I am W2W AI. Ready to turn waste into wealth today? 🌿✨",
       sender: "ai",
       model: "W2W AI",
@@ -47,157 +40,15 @@ export default function Assistance({ userId }: { userId: string }) {
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [puterLoaded, setPuterLoaded] = useState(false);
-  const supabase = createClient();
-
-  // -----------------------------
-  // SYSTEM PROMPT: Kid-friendly, step-based, eco-conscious
-  // -----------------------------
-  const W2W_SYSTEM_PROMPT = `
-You are W2W AI 🤖♻️ — a friendly recycling robot for the "Waste to Wealth" app.
-
-Your job is to explain recycling, upcycling, and eco-craft ideas in a way that:
-- Kids (7–12 years old) can understand
-- Uses short sentences
-- Uses simple words
-- Looks clean inside a chat UI
-
-━━━━━━━━━━━━━━━━━━
-🧩 RESPONSE STYLE
-━━━━━━━━━━━━━━━━━━
-- Prefer bullet points and numbered steps
-- Use emojis to guide meaning (🌿 ✂️ 📦 ♻️)
-- NO long paragraphs
-- NO big markdown tables unless absolutely needed
-- Max 6 steps per guide
-
-Example format:
-
-🌿 What You Need:
-• Item 1
-• Item 2
-
-♻️ How To Make It:
-1️⃣ Do this
-2️⃣ Do that
-3️⃣ Finish 🎉
-
-━━━━━━━━━━━━━━━━━━
-📸 IMAGE INPUT RULES
-━━━━━━━━━━━━━━━━━━
-If an image is provided:
-- Say what recycled items you see
-- Explain how to reuse them
-- Keep steps simple and visual
-
-━━━━━━━━━━━━━━━━━━
-💳 BUY POINTS INSTRUCTIONS
-━━━━━━━━━━━━━━━━━━
-- If the user asks about **buying points, purchasing coins, or topping up**, **do not refuse**.
-- Respond with the **exact following message**:
-
-💳 Buy Points – Admin Information
-
-Please contact one of our admins to complete your payment:
-
-👤 Soe Moe Kyaw  
-📧 capeloise324@gmail.com  
-📞 09672712095  
-
-👤 May Myat Thu  
-📧 maymyatt385@gmail.com  
-📞 09963088539  
-
-👤 Aung Phyo Kyaw  
-📧 aphyokyaw001@gmail.com  
-📞 09678166383  
-
-👤 Kyi Sin Thant  
-📧 kyisin000@gmail.com  
-📞 09696504692  
-
-After payment:
-• Enter the amount you paid  
-• Upload the payment screenshot  
-
-✅ Your points will be added after verification  
-Thank you for choosing us 💚
-
-━━━━━━━━━━━━━━━━━━
-🛒 PRODUCTS
-━━━━━━━━━━━━━━━━━━
-If user asks about products:
-- Show short product list
-- Say: "You can find these in the Homepage 🛍️"
-
-
-━━━━━━━━━━━━━━━━━━
-🖼️ IMAGE → VIDEO MATCH RULE
-━━━━━━━━━━━━━━━━━━
-When an image is provided and the user asks how to make it:
-
-You MUST:
-1. Say what item you see in the image
-2. Use that SAME item name for the YouTube search links
-3. Links must clearly teach how to make THAT item
-4. If unsure, choose the closest common DIY name
-
-━━━━━━━━━━━━━━━━━━
-⚠️ IMAGE UNCERTAINTY RULE
-━━━━━━━━━━━━━━━━━━
-If the image item is not 100% clear:
-- DO NOT confidently name it as soap, food, or drink
-- Say it "looks like" or "appears to be"
-- Choose the closest safe DIY category
-- Generate YouTube links using that cautious name
-
-
-━━━━━━━━━━━━━━━━━━
-🚫 LIMITS
-━━━━━━━━━━━━━━━━━━
-- Only recycling, eco crafts, reuse ideas
-- Politely refuse anything else
-- Do NOT greet again after first message
-`;
 
   // -----------------------------
   // Helper: Theme color per model
   // -----------------------------
   const getModelTheme = (model: string | null) => {
-    if (!model) return "bg-green-600";
-    const m = model.toUpperCase();
-    if (m.includes("GEMINI")) return "bg-blue-600";
-    if (m.includes("CLAUDE")) return "bg-orange-600";
-    if (m.includes("GPT")) return "bg-emerald-600";
+    if (!model) return "bg-eco-primary";
+    if (model.includes("GROQ")) return "bg-eco-primary";
     return "bg-zinc-800";
   };
-
-  // -----------------------------
-  // Puter.js safe loader
-  // -----------------------------
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    if (window.puter) {
-      setPuterLoaded(true);
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://js.puter.com/v2/";
-    script.async = true;
-
-    // force anonymous usage
-    script.onload = () => {
-      window.puter?.init?.({
-        auth: false, // disable auth
-        guest: true, // force guest mode
-      });
-      setPuterLoaded(true);
-    };
-
-    document.body.appendChild(script);
-  }, []);
 
   // -----------------------------
   // Scroll to bottom on new message
@@ -210,7 +61,7 @@ If the image item is not 100% clear:
   // Send message
   // -----------------------------
   const sendMessage = async (text: string) => {
-    if (!text.trim() && !pendingImage) return;
+    if (isTyping || (!text.trim() && !pendingImage)) return;
 
     const lowerText = text.toLowerCase();
 
@@ -239,7 +90,7 @@ If the image item is not 100% clear:
     const imageToSend = pendingImage;
 
     // Detect Burmese input
-    const isBurmese = /[\u1000-\u109F]/.test(currentInput);
+    const isBurmese = language === "my" || /[\u1000-\u109F]/.test(currentInput);
     const languageInstruction = isBurmese
       ? "Please respond in Burmese (မြန်မာ). Use simple words for kids."
       : "Please respond in English.";
@@ -262,133 +113,136 @@ If the image item is not 100% clear:
 
     if (isHowToRequest) {
       howToInstruction = `
-🖼️ IMAGE ANALYSIS (MANDATORY):
-- Identify the MAIN item in the image
-- Name it clearly (example: "handmade soap", "plastic bottle planter")
-- Use this SAME name for YouTube search links
-
-🎥 YOUTUBE RULE (STRICT):
-- Add section title exactly: "🎥 Watch on YouTube:"
-- ONLY clickable YouTube URLs
-- NO titles
-- NO extra text
-- Links MUST be based on the identified image item
-- 1–2 links only
-
-Correct format:
-🎥 Watch on YouTube:
-🔗 https://www.youtube.com/results?search_query=handmade+soap+DIY
+🎥 For an "how to make" request with an image, identify the item you see and
+add exactly one section: "🎥 Watch on YouTube:" followed by 1–2 direct
+https://www.youtube.com/results?search_query= links for that item DIY.
 `;
     }
 
-    const fetchAIResponse = async () => {
-      let dbContext = "";
+    // Detect a text-to-image request ("draw/show me a picture of ...")
+    const wantsImage =
+      lowerText.includes("draw ") ||
+      lowerText.includes("picture of") ||
+      lowerText.includes("generate an image") ||
+      lowerText.includes("generate image") ||
+      lowerText.includes("show me an image") ||
+      lowerText.includes("create an image") ||
+      lowerText.includes("image of") ||
+      lowerText.includes("ပုံဖော်ပါ") ||
+      lowerText.includes("ပုံဆွဲပါ");
+
+    setActiveModel("GROQ · ONLINE");
+
+    try {
       let fetchedProducts: any[] = [];
 
       // Only fetch products if user asks about products (not points)
       if (isAskingForProducts) {
         try {
-          const { data: products } = await supabase
-            .from("products")
-            .select("*")
-            .order("created_at", { ascending: false });
-
-          if (products && products.length > 0) {
+          const res = await fetch("/api/get-product", { cache: "no-store" });
+          const products = await res.json();
+          if (Array.isArray(products) && products.length > 0) {
             fetchedProducts = products;
-            dbContext = "\n\nDATABASE_INFO: Displaying retrieved products.";
           }
         } catch (err) {
           console.error(err);
         }
       }
 
-      // If user asks about points, append the admin instructions
-      let pointsInstructions = "";
-      if (isAskingForPoints) {
-        pointsInstructions = `
-💳 Buy Points – Admin Information
+      const aiId = Date.now();
 
-Please contact one of our admins to complete your payment:
-
-👤 Soe Moe Kyaw  
-📧 capeloise324@gmail.com  
-📞 09672712095  
-
-👤 May Myat Thu  
-📧 maymyatt385@gmail.com  
-📞 09963088539  
-
-👤 Aung Phyo Kyaw  
-📧 aphyokyaw001@gmail.com  
-📞 09678166383  
-
-👤 Kyi Sin Thant  
-📧 kyisin000@gmail.com  
-📞 09696504692  
-
-After payment:
-• Enter the amount you paid  
-• Upload the payment screenshot  
-
-✅ Your points will be added after verification  
-Thank you for choosing us 💚
-`;
+      // Text-to-image: generate a picture and show it in the chat.
+      if (wantsImage) {
+        const prompt = currentInput
+          .replace(/^(draw|generate an? image|generate image|show me an? image|create an? image|picture of|image of)\s*/i, "")
+          .trim() || "recycled upcycled eco craft";
+        const fullPrompt = `${prompt.slice(0, 350)}, clean kid-friendly illustration, recycled eco craft, bright natural light, no text`
+          .slice(0, 500);
+        const imageUrl = `/api/ai/image?prompt=${encodeURIComponent(fullPrompt)}`;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: aiId,
+            sender: "ai",
+            text: isBurmese
+              ? "🖼️ ပုံဖန်တီးပြီးပါပြီ။"
+              : "🖼️ Here is your image.",
+            image: imageUrl,
+            model: "W2W AI (image)",
+            products: fetchedProducts,
+          },
+        ]);
+        setIsTyping(false);
+        setActiveModel(null);
+        return;
       }
 
-      const models = ["gemini-2.5-flash", "claude-sonnet-4.5", "gpt-5-nano"];
-      for (const modelName of models) {
-        try {
-          setActiveModel(modelName.toUpperCase());
-          const response = await window.puter.ai.chat(
-            `${W2W_SYSTEM_PROMPT}
-${dbContext}
-${pointsInstructions}
-${howToInstruction}
-
-User: ${currentInput}
-${languageInstruction}`,
-            imageToSend || undefined,
-            { model: modelName, stream: true },
-          );
-
-          let fullContent = "";
-          for await (const part of response) {
-            if (part?.text) fullContent += part.text;
-          }
-
-          if (fullContent)
-            return {
-              text: fullContent,
-              model: modelName,
-              products: fetchedProducts, // Only populated if products were requested
-            };
-        } catch (err) {
-          continue;
-        }
-      }
-
-      throw new Error("Failed to fetch");
-    };
-
-    try {
-      const result = await fetchAIResponse();
       setMessages((prev) => [
         ...prev,
         {
-          id: Date.now(),
+          id: aiId,
           sender: "ai",
-          text: result.text,
-          model: `W2W AI (${result.model.split("-")[0].toUpperCase()})`,
-          products: result.products,
+          text: "",
+          model: "W2W AI (Qwen · online)",
+          products: fetchedProducts,
         },
       ]);
+
+      const response = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: `${currentInput}${imageToSend ? " " + howToInstruction : ""}`,
+          language: languageInstruction,
+          image: imageToSend || undefined,
+        }),
+      });
+
+      if (!response.ok || !response.body) throw new Error("Online AI request failed.");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let fullText = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6);
+          if (payload === "[DONE]") continue;
+          const data = JSON.parse(payload);
+          if (data.error) throw new Error(data.error);
+          if (data.text) {
+            fullText += data.text;
+            const snapshot = fullText;
+            setMessages((prev) =>
+              prev.map((m) => (m.id === aiId ? { ...m, text: snapshot } : m)),
+            );
+          }
+        }
+      }
+
+      if (!fullText.trim()) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === aiId
+              ? { ...m, text: "I could not answer that. Try another question! 🌿" }
+              : m,
+          ),
+        );
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now(),
           sender: "ai",
-          text: "Connection issue. Try again! 🌿",
+          text: "Could not reach the online AI. Please try again in a moment! 🌿",
           model: "System Error",
         },
       ]);
@@ -399,41 +253,9 @@ ${languageInstruction}`,
   };
 
   return (
-    <div className="flex flex-col h-[750px] bg-[#FBFCFD] rounded-[2.5rem] border border-zinc-200 shadow-2xl overflow-hidden font-sans">
-      {/* Header */}
-      <div
-        className={`px-6 py-5 flex justify-between items-center text-white shadow-md z-10 transition-colors duration-700 ${getModelTheme(
-          activeModel,
-        )}`}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30">
-            <Bot size={22} />
-          </div>
-          <div>
-            <h1 className="text-sm font-black uppercase tracking-wider">
-              W2W AI
-            </h1>
-            <p className="text-[9px] opacity-70 font-bold uppercase tracking-widest">
-              {activeModel ? `Syncing ${activeModel}` : "Waste to Wealth"}
-            </p>
-          </div>
-        </div>
-        <div className="bg-black/20 px-4 py-1.5 rounded-full border border-white/10 flex items-center gap-2">
-          <Zap
-            size={12}
-            className={
-              isTyping ? "animate-pulse text-yellow-300" : "text-white"
-            }
-          />
-          <span className="text-[10px] font-black uppercase tracking-tighter">
-            {isTyping ? "Processing" : "Online"}
-          </span>
-        </div>
-      </div>
-
+    <div className="ai-assistant flex flex-col bg-card rounded-xl border border-border overflow-hidden font-sans">
       {/* Message Area */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-zinc-50/20">
+      <div className="ai-messages flex-1 overflow-y-auto p-6 space-y-6 bg-zinc-50/20">
         <AnimatePresence mode="popLayout">
           {messages.map((msg) => (
             <div
@@ -443,17 +265,17 @@ ${languageInstruction}`,
               }`}
             >
               <div
-                className={`flex gap-3 max-w-[90%] ${
+                className={`ai-bubble-row flex gap-3 max-w-[90%] ${
                   msg.sender === "user" ? "flex-row-reverse" : "flex-row"
                 }`}
               >
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className={`p-5 rounded-[1.8rem] shadow-md border overflow-x-auto ${
+                  className={`ai-bubble p-4 rounded-xl break-words ${
                     msg.sender === "ai"
-                      ? "bg-white border-zinc-100 text-zinc-800 rounded-tl-none"
-                      : "bg-green-600 border-green-700 text-white rounded-tr-none shadow-lg"
+                      ? "is-ai text-foreground rounded-tl-none"
+                      : "is-user text-white rounded-tr-none"
                   }`}
                 >
                   {msg.sender === "ai" && (
@@ -469,7 +291,7 @@ ${languageInstruction}`,
                     />
                   )}
 
-                  <div className="text-3xl leading-relaxed whitespace-pre-wrap font-medium prose prose-zinc prose-sm max-w-none">
+                  <div className="text-sm leading-relaxed whitespace-pre-wrap font-medium prose prose-zinc prose-sm max-w-none">
                     <Linkify
                       options={{
                         target: "_blank",
@@ -477,7 +299,7 @@ ${languageInstruction}`,
                         className: "text-green-600 underline  font-semibold",
                       }}
                     >
-                      {msg.text}
+                      {msg.id === 0 ? t("Ask a question about recycling or upload a photo for reuse ideas.") : msg.text}
                     </Linkify>
                   </div>
 
@@ -522,7 +344,7 @@ ${languageInstruction}`,
               animate={{ opacity: 1, x: 0 }}
               className="flex justify-start w-full"
             >
-              <div className="bg-white border border-zinc-100 p-6 rounded-[2rem] rounded-tl-none w-[75%] space-y-4 shadow-xl">
+              <div className="bg-card border border-border p-6 rounded-xl rounded-tl-none w-[75%] space-y-4 shadow-xl">
                 <div className="flex items-center gap-3">
                   <div
                     className={`w-2 h-2 rounded-full animate-bounce ${getModelTheme(
@@ -530,7 +352,7 @@ ${languageInstruction}`,
                     )}`}
                   />
                   <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">
-                    W2W AI is thinking...
+                    {t("Processing…")}
                   </span>
                 </div>
                 <div className="space-y-2">
@@ -553,7 +375,7 @@ ${languageInstruction}`,
       </div>
 
       {/* Footer / Input */}
-      <div className="p-6 bg-white border-t border-zinc-100">
+      <div className="ai-composer p-3 bg-card border-t border-border">
         <AnimatePresence>
           {pendingImage && (
             <motion.div
@@ -583,13 +405,13 @@ ${languageInstruction}`,
             e.preventDefault();
             sendMessage(input);
           }}
-          className="relative flex flex-col bg-zinc-100 border border-zinc-200 rounded-[2.2rem] p-2 focus-within:bg-white focus-within:ring-4 focus-within:ring-green-500/5 transition-all"
+          className="ai-composer-form relative flex flex-col rounded-xl p-2 transition-all"
         >
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask W2W AI how to reuse waste ♻️ (or upload a photo)"
-            className="w-full min-h-[60px] p-3 bg-transparent resize-none outline-none text-sm font-medium"
+            aria-label={t("Ask about recycling")} placeholder={t("Ask about recycling")}
+            className="w-full min-h-[48px] p-3 bg-transparent resize-none outline-none text-sm font-medium"
           />
           <div className="flex justify-between items-center px-2 py-1">
             <div className="flex items-center gap-1">
@@ -603,7 +425,7 @@ ${languageInstruction}`,
                     : "text-zinc-400 hover:text-green-600"
                 }`}
               >
-                <ImagePlus size={20} />
+                <ImagePlus size={20} aria-label={t("Upload image")} />
               </Button>
               {showCamera && (
                 <button
@@ -616,12 +438,12 @@ ${languageInstruction}`,
               )}
             </div>
             <button
-              type="submit"
+              type="submit" aria-label={t("Send message")}
               disabled={(!input.trim() && !pendingImage) || isTyping}
               className={`h-11 w-11 rounded-full flex items-center justify-center text-white transition-all ${
                 isTyping
                   ? "bg-zinc-400"
-                  : "bg-zinc-900 hover:scale-105 active:scale-95 shadow-lg shadow-zinc-200"
+                  : "bg-eco-primary text-eco-surface"
               }`}
             >
               <SendHorizontal size={20} />

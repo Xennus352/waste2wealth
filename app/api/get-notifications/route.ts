@@ -1,28 +1,25 @@
-import { createClient } from "@/lib/supabase/client";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { getCollection } from "@/lib/mongodb";
+import { ApiError, handleApiError, requireUser } from "@/lib/api";
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
-    const url = new URL(req.url);
-    const userId = url.searchParams.get("userId");
-    if (!userId) return NextResponse.json({ message: "Missing userId" }, { status: 400 });
-
-    const supabase = createClient();
-
-    const { data: notifications, error } = await supabase
-      .from("notifications")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Notifications fetch error:", error);
-      return NextResponse.json({ message: "Failed to fetch notifications", details: error }, { status: 500 });
-    }
-
-    return NextResponse.json({ notifications });
-  } catch (err: any) {
-    console.error("Unexpected error:", err);
-    return NextResponse.json({ message: err.message || "Internal Server Error" }, { status: 500 });
+    const user = await requireUser();
+    const requested = req.nextUrl.searchParams.get("userId");
+    if (requested && requested !== user.id) throw new ApiError("Not allowed.", 403);
+    const notifications = await (
+      await getCollection("notifications")
+    )
+      .find({ user_id: user.id, deleted_at: { $exists: false } })
+      .sort({ created_at: -1 })
+      .toArray();
+    return NextResponse.json({
+      notifications: notifications.map(({ _id, ...notification }) => ({
+        id: _id,
+        ...notification,
+      })),
+    });
+  } catch (error) {
+    return handleApiError(error);
   }
 }

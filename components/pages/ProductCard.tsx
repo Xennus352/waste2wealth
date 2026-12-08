@@ -1,18 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
 import axios from "axios";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Coins } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ArrowUpRight, Package, Minus, Plus } from "lucide-react";
+import { usePreferences } from "@/context/PreferencesContext";
 import { toast } from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
 
@@ -24,6 +18,9 @@ interface ProductCardProps {
   photo?: string;
   tags: string[];
   quality: number;
+  is_demo?: boolean;
+  ownerId?: string;
+  owner?: { display_name?: string; avatar_url?: string };
 }
 
 export default function ProductCard({
@@ -34,7 +31,12 @@ export default function ProductCard({
   photo,
   tags,
   quality,
+  ownerId,
+  owner,
 }: ProductCardProps) {
+  const { t } = usePreferences();
+  const [imageFailed, setImageFailed] = useState(false);
+  const orderKey = useRef<string | null>(null);
   const [orderQty, setOrderQty] = useState(1);
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -44,7 +46,9 @@ export default function ProductCard({
     address: "",
   });
   const [loading, setLoading] = useState(false);
-  const { points, id: userId } = useAuth() as { points: number; id: string };
+  const user = useAuth();
+  const points = user?.points ?? 0;
+  const userId = user?.id;
 
   const increment = () => setOrderQty((prev) => Math.min(prev + 1, quality));
   const decrement = () => setOrderQty((prev) => Math.max(prev - 1, 1));
@@ -56,191 +60,211 @@ export default function ProductCard({
   };
 
   const handleOrder = async () => {
+    if (!user || loading) return;
     const totalPrice = price * orderQty;
     if (points < totalPrice) {
-      toast.error("Insufficient balance!");
+      toast.error(t("Insufficient points"));
       return;
     }
 
     try {
       setLoading(true);
-      const { data } = await axios.post("/api/place-order", {
+      orderKey.current ||= crypto.randomUUID();
+      await axios.post("/api/place-order", {
         productId: id,
         userId,
         quantity: orderQty,
         buyerInfo: formData,
-      });
-      console.log("Order created:", data);
+      }, { headers: { "Idempotency-Key": orderKey.current } });
+      orderKey.current = null;
       setLoading(false);
       setOpen(false);
-      toast.success("Order placed successfully!");
+      window.dispatchEvent(new Event("w2w:refresh-user"));
+      toast.success(t("Order placed successfully!"));
     } catch (error: any) {
       console.error(
         "Error creating order:",
         error.response?.data?.message || error.message
       );
       setLoading(false);
-      toast.error("Failed to place order.");
+      toast.error(t("Failed to place order."));
     }
   };
 
   const totalPrice = price * orderQty;
   const isInsufficient = points < totalPrice;
+  const isOutOfStock = quality === 0;
+  const isOwner = ownerId === user?.id;
 
   return (
-    <div className="relative group rounded-3xl overflow-hidden shadow-lg hover:shadow-2xl transform transition hover:-translate-y-1">
-      {/* Product Image */}
-      <div className="relative h-56 w-full overflow-hidden rounded-t-3xl">
-        {photo ? (
+    <article className="card card-interactive product-card group">
+      <div className="relative aspect-video overflow-hidden rounded-t-xl">
+        {photo && !imageFailed ? (
           <img
             src={photo}
             alt={title}
+            loading="lazy"
+            onError={() => setImageFailed(true)}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
-          <div className="h-full w-full flex items-center justify-center bg-[#F1F8F2] text-[#1B5E20] font-semibold">
-            No Image
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-surface-alt text-ink-subtle p-6">
+            <Package size={40} strokeWidth={1.5} />
+            <span className="text-center">{t("Product image unavailable")}</span>
           </div>
         )}
 
-        {quality <= 5 && (
-          <div className="absolute top-2 left-2 bg-red-500 text-white px-3 py-1 text-xs font-bold rounded">
-            Low Stock
+        {/* Stock badge */}
+        <div className="absolute top-3 left-3">
+          {isOutOfStock ? (
+            <span className="badge badge-error">{t("Out of stock")}</span>
+          ) : quality <= 5 ? (
+            <span className="badge badge-warning">{t("Only")} {quality} {t("left")}</span>
+          ) : (
+            <span className="badge badge-success">{t("In stock")}</span>
+          )}
+        </div>
+
+        {/* Demo badge */}
+        {owner?.display_name && (
+          <div className="absolute top-3 right-3">
+            <Link
+              href={`/members/${ownerId}`}
+              className="badge badge-neutral text-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {owner.display_name}
+            </Link>
           </div>
         )}
       </div>
 
-      {/* Info Panel */}
-      <div className="p-4 bg-white backdrop-blur-sm bg-opacity-80 flex flex-col gap-2">
-        <h3 className="text-lg font-bold text-[#1B5E20]">{title}</h3>
-        <p className="text-sm text-gray-600 line-clamp-3">{description}</p>
-        <div className="flex items-center justify-between mt-2">
-          <span className="text-yellow-500  flex items-center gap-2">
-            <Coins />
-            {price.toFixed(2)} / item
+      <div className="p-6 space-y-4">
+        {/* Tags */}
+        {tags && tags.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {tags.map((tag) => (
+              <span key={tag} className="badge badge-primary text-xs">
+                {t(tag)}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Title */}
+        <h3 className="text-lg font-semibold text-ink line-clamp-2 group-hover:text-accent transition-colors">
+          {title}
+        </h3>
+
+        {/* Seller */}
+        {owner?.display_name && (
+          <Link
+            href={`/members/${ownerId}`}
+            className="flex items-center gap-2 text-sm text-ink-subtle hover:text-ink transition-colors"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Avatar className="w-7 h-7">
+              <AvatarFallback className="bg-accent-light text-accent text-xs font-medium">
+                {owner.display_name.charAt(0)}
+              </AvatarFallback>
+            </Avatar>
+            <span>{owner.display_name}</span>
+          </Link>
+        )}
+
+        {/* Description */}
+        <p className="text-sm text-ink-muted line-clamp-3">{description}</p>
+
+        {/* Price & Stock */}
+        <div className="flex items-center justify-between gap-4 pt-2 border-t border-line">
+          <div>
+            <span className="text-2xl font-bold text-ink tabular-nums">{price.toLocaleString()}</span>
+            <span className="text-sm text-ink-subtle ml-1">{t("points")}</span>
+          </div>
+          <span className={`text-sm font-medium ${isOutOfStock ? "text-error" : "text-success"}`}>
+            {isOutOfStock ? t("Out of stock") : `${quality} ${t("In stock")}`}
           </span>
-          <span className="text-eco-secondary text-sm font-medium">
-            Stock: {quality}
-          </span>
-          <span className="text-sm text-gray-500">
-            Total: {totalPrice.toFixed(2)}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2 mt-2">
-          {tags.map((tag) => (
-            <span
-              key={tag}
-              className="text-xs px-2 py-1 rounded-full text-white font-semibold"
-              style={{
-                background: `linear-gradient(45deg, #66BB6A, #2E7D32)`,
-              }}
-            >
-              {tag}
-            </span>
-          ))}
         </div>
 
-        {/* Order Section */}
-        <div className="mt-3 flex items-center gap-2">
-          <div className="flex items-center border rounded-xl border-[#A5D6A7] overflow-hidden">
+        {/* Order Form */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center border border-line rounded-lg overflow-hidden">
             <button
               type="button"
               onClick={decrement}
-              className="px-3 py-1 bg-[#F1F8F2] hover:bg-[#E0F2E9] transition"
+              disabled={orderQty <= 1 || loading}
+              aria-label={t("Decrease quantity")}
+              className="w-10 h-10 flex items-center justify-center text-ink-subtle hover:bg-surface-alt disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              -
+              <Minus size={18} strokeWidth={2} />
             </button>
-            <span className="px-4 text-[#1B5E20] font-medium">{orderQty}</span>
+            <span className="w-12 text-center font-medium text-ink" aria-label={t("Quantity")}>
+              {orderQty}
+            </span>
             <button
               type="button"
               onClick={increment}
-              disabled={orderQty >= quality}
-              className={`px-3 py-1 transition ${
-                orderQty >= quality
-                  ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                  : "bg-[#F1F8F2] hover:bg-[#E0F2E9]"
-              }`}
+              disabled={orderQty >= quality || loading || isOutOfStock}
+              aria-label={t("Increase quantity")}
+              className="w-10 h-10 flex items-center justify-center text-ink-subtle hover:bg-surface-alt disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              +
+              <Plus size={18} strokeWidth={2} />
             </button>
           </div>
-          <Button
-            variant="default"
-            className="ml-auto"
-            disabled={quality === 0 || isInsufficient}
+
+          <button
+            className={`btn btn-primary flex-1 ${isOutOfStock || loading || isOwner ? "opacity-50 cursor-not-allowed" : ""}`}
+            disabled={isOutOfStock || loading || isOwner}
             onClick={() => setOpen(true)}
           >
-            {isInsufficient ? (
-              <p className="text-red-600">Insufficient Balance</p>
-            ) : (
-              "Order"
-            )}
-          </Button>
+            {t("Buy")}
+            {!isOutOfStock && !isOwner && <ArrowUpRight className="w-4 h-4" aria-hidden="true" />}
+          </button>
         </div>
       </div>
 
-      {/* Dialog */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg bg-eco-background">
+      <Dialog open={open} onOpenChange={value => { if (!loading) setOpen(value); }}>
+        <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto bg-card">
           <DialogHeader>
-            <DialogTitle>{title} - Order Form</DialogTitle>
-            <DialogDescription>
-              Fill in your information to complete the order.
-            </DialogDescription>
+            <DialogTitle>{t("Order details")} · {title}</DialogTitle>
+            <DialogDescription>{t("Enter your contact and delivery details.")}</DialogDescription>
           </DialogHeader>
-
-          {/* Buyer Form */}
-          <div className="flex flex-col gap-3 mt-4">
-            <Input
-              placeholder="Name"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-            />
-            <Input
-              placeholder="Email"
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-            />
-            <Input
-              placeholder="Phone"
-              type="tel"
-              name="phone"
-              value={formData.phone}
-              onChange={handleChange}
-            />
-            <textarea
-              className="border rounded-md px-3 py-2 w-full resize-none focus:outline-none focus:ring-2 focus:ring-green-400"
-              placeholder="Address"
-              name="address"
-              value={formData.address}
-              onChange={handleChange}
-            />
-
-            {/* Order Summary */}
-            <div className="mt-2 p-2 border rounded-md bg-gray-50">
-              <p>Total Quantity: {orderQty}</p>
-              <p>Total Price: ${totalPrice.toFixed(2)}</p>
-              {isInsufficient && (
-                <p className="text-red-500 font-bold mt-1">
-                  Insufficient Balance!
-                </p>
-              )}
+          <form className="app-form" onSubmit={event => { event.preventDefault(); void handleOrder(); }}>
+            {["name", "email", "phone", "address"].map(field => (
+              <label key={field} htmlFor={`${id}-${field}`} className="label">
+                {t(field.charAt(0).toUpperCase() + field.slice(1))}
+                <input
+                  id={`${id}-${field}`}
+                  type={field === "email" ? "email" : field === "phone" ? "tel" : "text"}
+                  name={field}
+                  required
+                  value={formData[field as keyof typeof formData]}
+                  onChange={handleChange}
+                  className="input"
+                />
+              </label>
+            ))}
+            <div className="p-4 bg-accent-light rounded-xl border border-accent/20">
+              <div className="flex justify-between text-sm">
+                <span className="text-ink-muted">{t("Quantity")}</span>
+                <span className="font-semibold text-ink">{orderQty}</span>
+              </div>
+              <div className="flex justify-between text-sm mt-2">
+                <span className="text-ink-muted">{t("Total")}</span>
+                <span className="font-bold text-ink">{totalPrice.toLocaleString()} {t("points")}</span>
+              </div>
             </div>
-          </div>
-
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleOrder} disabled={loading || isInsufficient}>
-              {loading ? "Ordering..." : "Order"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <button type="button" className="btn btn-secondary" disabled={loading} onClick={() => setOpen(false)}>
+                {t("Cancel")}
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={loading || isInsufficient}>
+                {t(loading ? "Ordering…" : "Buy")}
+              </button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </article>
   );
 }

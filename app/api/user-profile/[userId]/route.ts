@@ -1,27 +1,30 @@
-import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/client";
-
-const supabase = createClient();
+import { NextResponse } from "next/server";
+import { getCollection } from "@/lib/mongodb";
+import { handleApiError, requireUser } from "@/lib/api";
 
 export async function GET(
-  req: NextRequest,
-  context: { params: Promise<{ userId: string }> } // params is a Promise!
+  _req: Request,
+  { params }: { params: Promise<{ userId: string }> }
 ) {
-  const { userId } = await context.params; 
-
-  if (!userId) {
-    return NextResponse.json({ error: "Invalid user id" }, { status: 400 });
+  try {
+    const user = await requireUser();
+    const { userId } = await params;
+    if (!userId) return NextResponse.json({ error: "Invalid user id" }, { status: 400 });
+    const profiles = await getCollection("profiles");
+    const profile = await profiles.findOne({ _id: userId });
+    if (!profile) {
+      return NextResponse.json({
+        display_name: "",
+        phone: "",
+        avatar_url: null,
+      });
+    }
+    return NextResponse.json({
+      display_name: profile.display_name || "",
+      phone: user.id === userId ? profile.phone || "" : "",
+      avatar_url: profile.avatar_url || null,
+    });
+  } catch (error) {
+    return handleApiError(error);
   }
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("display_name, phone, avatar_url")
-    .eq("id", userId)
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json(data);
 }

@@ -100,7 +100,7 @@ export default function Stack({
       }}
     >
       {cards.map((card, index) => {
-        const randomRotate = randomRotation ? Math.random() * 10 - 5 : 0;
+        const randomRotate = randomRotation ? ((card.id * 17) % 11) - 5 : 0;
 
         return (
           <CardRotate

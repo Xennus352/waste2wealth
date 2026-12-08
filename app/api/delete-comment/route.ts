@@ -1,18 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/client";
+import { getCollection } from "@/lib/mongodb";
+import { ApiError, handleApiError, requireUser } from "@/lib/api";
 
 export async function POST(req: NextRequest) {
-  const { comment_id } = await req.json();
-  const supabase = createClient();
-
   try {
-    const { error } = await supabase.from("comments").delete().eq("id", comment_id);
-
-    if (error)
-      return NextResponse.json({ error: error.message }, { status: 500 });
-
+    const user = await requireUser();
+    const body = await req.json();
+    const commentId = String(body.comment_id || "");
+    if (!commentId) throw new ApiError("comment_id is required.", 400);
+    const comments = await getCollection("comments");
+    const comment = await comments.findOne({ _id: commentId });
+    if (!comment) throw new ApiError("Comment not found.", 404);
+    if (comment.user_id !== user.id) throw new ApiError("Not allowed.", 403);
+    await comments.deleteOne({ _id: commentId });
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (error) {
+    return handleApiError(error);
   }
 }

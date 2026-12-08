@@ -1,5 +1,5 @@
 "use client";
-import { motion } from "framer-motion";
+import { usePreferences } from "@/context/PreferencesContext";
 import { useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -32,6 +32,7 @@ const availableTags = [
 type Tag = (typeof availableTags)[number];
 
 export default function CreateProductForm() {
+  const { t } = usePreferences();
   const [tags, setTags] = useState<Tag[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -58,25 +59,16 @@ export default function CreateProductForm() {
     setStock(value === "" ? "" : parseInt(value));
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setImageBase64(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleSubmit = async () => {
+    if (loading) return;
+    if (!imageBase64) { toast.error(t("Add a product photo before publishing.")); return; }
     if (!title || !description || price === "" || stock === "") {
-      toast.error("Please fill all required fields");
+      toast.error(t("Please fill all required fields"));
       return;
     }
 
     if (!user?.id) {
-      toast.error("User not authenticated");
+      toast.error(t("User not authenticated"));
       return;
     }
 
@@ -103,10 +95,8 @@ export default function CreateProductForm() {
         images: imagesData,
       };
 
-      const response = await axios.post("/api/create-product", productData);
-
-      console.log("Product created successfully:", response.data);
-      toast.success("Product published successfully!");
+      await axios.post("/api/create-product", productData);
+      toast.success(t("Product published successfully!"));
 
       // Reset form
       setTitle("");
@@ -120,34 +110,29 @@ export default function CreateProductForm() {
         "Failed to create product:",
         err.response?.data || err.message
       );
-      toast.error("Failed to create product. Check console for details.");
+      toast.error(t("Failed to create product. Please try again."));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <motion.form
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      className="p-4"
-    >
-      <h3 className="text-2xl font-bold mb-4 text-[#1B5E20]">
-        Post a Recycled Product
+    <form className="app-form" onSubmit={e => { e.preventDefault(); void handleSubmit(); }}>
+      <h3 className="text-2xl font-bold mb-4 text-eco-textDark">
+        {t("Post a recycled product")}
       </h3>
 
       <div className="grid gap-4">
         <input
           type="text"
-          placeholder="Product title"
+          aria-label={t("Product title")} placeholder={t("Product title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className="w-full border border-[#A5D6A7] px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#66BB6A]"
         />
 
         <textarea
-          placeholder="Description"
+          aria-label={t("Description")} placeholder={t("Description")}
           rows={3}
           value={description}
           onChange={(e) => {
@@ -162,16 +147,16 @@ export default function CreateProductForm() {
 
         <div className="grid grid-cols-2 gap-4">
           <input
-            type="number"
-            placeholder="Price ($)"
+            type="number" min="0" step="1" required
+            aria-label={t("Price (points)")} placeholder={t("Price (points)")}
             value={price}
             onChange={handlePriceChange}
             className="border border-[#A5D6A7] px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#66BB6A]"
           />
 
           <input
-            type="number"
-            placeholder="Stock Quantity"
+            type="number" min="0" step="1" required
+            aria-label={t("Stock quantity")} placeholder={t("Stock quantity")}
             value={stock}
             onChange={handleStockChange}
             className="border border-[#A5D6A7] px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#66BB6A]"
@@ -179,7 +164,7 @@ export default function CreateProductForm() {
         </div>
         {/* tags  */}
         <div>
-          <p className="mb-2 font-medium text-[#1B5E20]">Tags</p>
+          <p className="mb-2 font-medium text-eco-textDark">{t("Tags")}</p>
           <div className="flex flex-wrap gap-2">
             {availableTags.map((tag) => (
               <button
@@ -188,20 +173,21 @@ export default function CreateProductForm() {
                 onClick={() => toggleTag(tag)}
                 className={`px-3 py-1 rounded-full border ${
                   tags.includes(tag)
-                    ? "bg-[#66BB6A] text-white border-[#66BB6A]"
-                    : "border-[#A5D6A7] text-[#1B5E20]"
-                } transition hover:scale-105`}
+                    ? "bg-eco-primary text-eco-surface border-eco-primary"
+                    : "border-[#A5D6A7] text-eco-textDark"
+                } transition hover:border-eco-primary`}
               >
-                {tag}
+                {t(tag)}
               </button>
             ))}
           </div>
         </div>
         {/* image upload  */}
         <div>
-          <p className="mb-2 font-medium text-[#1B5E20]">Upload Image</p>
+          <p className="mb-2 font-medium text-eco-textDark">{t("Upload image")}</p>
 
           <div
+            role="button" tabIndex={0} aria-label={t("Upload image")} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInputRef.current?.click(); } }}
             onDragOver={(e) => e.preventDefault()}
             onDragEnter={(e) => e.preventDefault()}
             onDragLeave={(e) => e.preventDefault()}
@@ -214,7 +200,7 @@ export default function CreateProductForm() {
               reader.onloadend = () => setImageBase64(reader.result as string);
               reader.readAsDataURL(file);
             }}
-            className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-[#A5D6A7] rounded-lg hover:border-[#66BB6A] hover:bg-[#F1F8F2] transition relative cursor-pointer"
+            className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-[#A5D6A7] rounded-lg hover:border-[#66BB6A] hover:bg-eco-background transition relative cursor-pointer"
             onClick={() => fileInputRef.current?.click()}
           >
             <input
@@ -247,27 +233,26 @@ export default function CreateProductForm() {
                   }}
                   className="absolute top-2 right-2 bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600 text-sm transition"
                 >
-                  Remove
+                  {t("Remove")}
                 </button>
               </div>
             ) : (
-              <div className="text-center text-[#1B5E20]">
-                <p className="font-semibold">Click or Drag & Drop to upload</p>
-                <p className="text-sm text-[#4B9444]">Supported: JPG, PNG</p>
+              <div className="text-center text-eco-textDark">
+                <p className="font-semibold">{t("Click or drag an image to upload")}</p>
+                <p className="text-sm text-muted-foreground">{t("Supported: JPG, PNG")}</p>
               </div>
             )}
           </div>
         </div>
 
         <button
-          type="button"
-          onClick={handleSubmit}
+          type="submit"
           disabled={loading}
-          className="mt-4 w-full py-3 rounded bg-[#2E7D32] text-white font-semibold hover:bg-[#66BB6A] transition"
+          className="app-button w-full"
         >
-          {loading ? "Publishing..." : "Publish Product"}
+          {t(loading ? "Publishing…" : "Publish product")}
         </button>
       </div>
-    </motion.form>
+    </form>
   );
 }

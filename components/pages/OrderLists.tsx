@@ -1,175 +1,27 @@
 "use client";
-
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { toast } from "react-hot-toast";
-import Notifications from "./Notifications";
-import { createClient } from "@/lib/supabase/client";
-
-interface Order {
-  id: string;
-  product_id: string;
-  product: { title: string; description: string; photo?: string };
-  seller_id: string;
-  seller: { display_name: string };
-  user_id: string;
-  buyerName: string;
-  quantity: number;
-  total_price: number;
-  status: string;
-  created_at: string;
-}
-
-interface OrdersProps {
-  userId: string;
-}
-
-const OrderLists: React.FC<OrdersProps> = ({ userId }) => {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const supabase = createClient();
-  const fetchOrders = async () => {
-    try {
-      const { data } = await axios.get(`/api/get-orders?userId=${userId}`);
-      setOrders(data.orders || []);
-    } catch (err: any) {
-      console.error(err);
-      toast.error("Failed to fetch orders");
-    }
-  };
-
-  const handleAction = async (
-    orderId: string,
-    action: "confirmed" | "canceled"
-  ) => {
-    try {
-      const { data } = await axios.post(`/api/order-confirm/${orderId}`, {
-        action,
-      });
-      toast.success(data.message);
-      // Update order locally instead of re-fetching all
-      setOrders((prev) =>
-        prev.map((order) =>
-          order.id === orderId
-            ? {
-                ...order,
-                status: action === "confirmed" ? "confirmed" : "canceled",
-              }
-            : order
-        )
-      );
-    } catch (err: any) {
-      console.error(err);
-      toast.error(err.response?.data?.message || "Action failed");
-    }
-  };
-
+import { usePreferences } from "@/context/PreferencesContext";
+import { Package } from "lucide-react";
+import { useInfiniteRecords } from "@/lib/hooks/use-infinite-records";
+import InfiniteLoader from "./InfiniteLoader";
+interface Order { id: string; product: { title: string; description: string; photo?: string } | null; user_id: string; quantity: number; total_price: number; status: string; is_demo?: boolean; }
+export default function OrderLists({ userId }: { userId: string }) {
+  const { t } = usePreferences();
+  const [pending, setPending] = useState<string | null>(null);
+  const url = `/api/get-orders?userId=${encodeURIComponent(userId)}`;
+  const { records, setRecords, loading, error, hasMore, loadMore, reload } = useInfiniteRecords<Order>(url, 12);
   useEffect(() => {
-    fetchOrders();
-
-    // Realtime subscription
-    const orderChannel = supabase
-      .channel(`orders-${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "orders",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          setOrders((prev) =>
-            prev.map((order) =>
-              order.id === payload.new.id ? { ...order, ...payload.new } : order
-            )
-          );
-          toast.success(`Order ${payload.new.status} ✅`);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(orderChannel);
-    };
-  }, [userId]);
-
-  return (
-    <div className="p-4">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-xl font-semibold">Orders</h2>
-        <Notifications userId={userId} />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-        {orders.map((order) => (
-          <div
-            key={order.id}
-            className="bg-white rounded-xl shadow p-4 flex flex-col"
-          >
-            <img
-              src={order.product.photo || "/placeholder.png"}
-              alt={order.product.title}
-              className="w-full h-48 object-cover rounded-lg mb-2"
-            />
-            <h3 className="font-bold text-lg">{order.product.title}</h3>
-            <p className="text-gray-600 text-sm line-clamp-3">
-              {order.product.description}
-            </p>
-
-            <div className="mt-2 flex justify-between items-center">
-              <p className="text-sm">Qty: {order.quantity}</p>
-              <p className="text-sm font-semibold">
-                Total: {order.total_price}
-              </p>
-            </div>
-
-            <p className="mt-2 text-sm">
-              Status:{" "}
-              <span
-                className={
-                  order.status === "pending"
-                    ? "text-yellow-600"
-                    : order.status === "confirmed"
-                    ? "text-green-600"
-                    : "text-red-600"
-                }
-              >
-                {order.status}
-              </span>
-            </p>
-
-            {/* Seller actions */}
-            {order.status === "pending" && order.user_id !== userId && (
-              <div className="mt-2 flex gap-2">
-                <button
-                  onClick={() => handleAction(order.id, "confirmed")}
-                  className="flex-1 bg-green-500 text-white rounded-lg py-1 hover:bg-green-600"
-                >
-                  Confirm
-                </button>
-                <button
-                  onClick={() => handleAction(order.id, "canceled")}
-                  className="flex-1 bg-red-500 text-white rounded-lg py-1 hover:bg-red-600"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-
-            {/* Buyer cancel */}
-            {order.status === "pending" && order.user_id === userId && (
-              <button
-                onClick={() => handleAction(order.id, "canceled")}
-                className="mt-2 w-full bg-red-500 text-white rounded-lg py-1 hover:bg-red-600"
-              >
-                Cancel Order
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-export default OrderLists;
+    const abort = new AbortController();
+    const interval = setInterval(async () => {
+      try { const res = await fetch(`${url}&paged=1&limit=100`, { signal: abort.signal }); if (!res.ok) return; const data = await res.json(); setRecords(previous => previous.map(item => data.items.find((row: Order) => row.id === item.id) || item)); } catch { /* next poll retries */ }
+    }, 15000);
+    return () => { abort.abort(); clearInterval(interval); };
+  }, [url, setRecords]);
+  const handleAction = async (id: string, action: "confirmed" | "canceled") => {
+    if (pending) return; setPending(id);
+    try { const res = await fetch(`/api/order-confirm/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); toast.success(t("Changes saved.")); window.dispatchEvent(new Event("w2w:refresh-user")); setRecords(previous => previous.map(item => item.id === id ? { ...item, status: action } : item)); }
+    catch (cause) { toast.error(cause instanceof Error ? cause.message : t("Connection error. Please try again.")); } finally { setPending(null); }
+  };
+  return <div><div className="grid gap-4">{records.map(order => <article key={order.id} className="order-item animated-record"><div className="flex gap-4 items-start">{order.product?.photo && <img src={order.product.photo} alt="" className="w-20 h-20 rounded-lg object-cover" />}<div className="min-w-0 flex-1"><h3 className="font-medium">{order.product?.title || t("Product unavailable")}{order.is_demo && <span className="demo-badge ml-2">{t("Demo")}</span>}</h3><p className="text-sm text-muted-foreground mt-1">{t("Quantity")}: {order.quantity} · {t("Total")}: {order.total_price} {t("points")}</p><span className="inline-block text-xs text-eco-primary bg-eco-primarySoft rounded px-2 py-1 mt-2">{t(order.status)}</span></div></div>{order.status === "pending" && <div className="form-actions mt-4">{order.user_id !== userId && <button disabled={pending !== null} className="app-button" onClick={() => handleAction(order.id, "confirmed")}>{t("Confirm order")}</button>}<button disabled={pending !== null} className="app-button secondary" onClick={() => handleAction(order.id, "canceled")}>{t("Cancel order")}</button></div>}</article>)}</div>{!loading && !error && !records.length && <div className="empty-state"><Package size={32} /><h3>{t("No orders yet")}</h3></div>}<InfiniteLoader loading={loading} error={error} hasMore={hasMore} onLoadMore={error && !records.length ? reload : loadMore} /></div>;
+}

@@ -1,47 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-// Server-side client with service role
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+import { getCollection, withTransaction } from "@/lib/mongodb";
+import { ApiError, handleApiError, requireUser } from "@/lib/api";
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId, display_name, phone, avatar_url, bio, email } =
-      await req.json();
-    if (!userId)
-      return NextResponse.json({ error: "User ID missing" }, { status: 400 });
-
-    // Update profiles table
-    const { error: profileError } = await supabase
-      .from("profiles")
-      .update({
-        display_name,
-        phone,
-        avatar_url,
-        bio,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", userId);
-    if (profileError) throw profileError;
-
-    // Update auth user
-    const { data: authUser, error: authError } =
-      await supabase.auth.admin.updateUserById(userId, {
-        email, // optional
-        phone, // top-level phone
-        user_metadata: { display_name }, // custom fields
-      });
-    if (authError) throw authError;
-
-    return NextResponse.json({ success: true, authUser });
-  } catch (err) {
-    console.error("Update profile error:", err);
-    return NextResponse.json(
-      { error: "Failed to update profile", details: err },
-      { status: 500 }
-    );
-  }
+    const user = await requireUser();
+    const body = await req.json();
+    const updates: Record<string, string> = { updated_at: new Date().toISOString() };
+    for (const field of ["display_name", "phone", "avatar_url", "bio"]) {
+      if (body[field] === undefined) continue;
+      if (typeof body[field] !== "string" || body[field].length > (field === "bio" ? 2000 : 500)) throw new ApiError("Invalid profile field", 400);
+      updates[field] = body[field].trim();
+    }
+    const email = String(body.email || user.email).trim().toLowerCase();
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError("Invalid email address", 400);
+    if (updates.avatar_url && !updates.avatar_url.startsWith("/uploads/") && !updates.avatar_url.startsWith("https://")) throw new ApiError("Invalid avatar URL", 400);
+    await withTransaction(async session => {
+      await (await getCollection("profiles")).updateOne({ _id: user.id }, { $set: { ...updates, email } }, { session });
+      await (await getCollection("users")).updateOne({ _id: user.id }, { $set: { email, ...(updates.display_name !== undefined ? { full_name: updates.display_name } : {}) } }, { session });
+    });
+    return NextResponse.json({ success: true, authUser: { ...user, email, ...(updates.display_name !== undefined ? { full_name: updates.display_name } : {}) } });
+  } catch (error) { return handleApiError(error); }
 }

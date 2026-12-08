@@ -1,4 +1,5 @@
 "use client";
+
 import {
   createContext,
   useContext,
@@ -6,66 +7,59 @@ import {
   useState,
   ReactNode,
 } from "react";
-import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
 import { Triangle } from "react-loader-spinner";
 
-// Extend User to include amount
-type AuthUser = User & { points?: number };
+export type AuthUser = {
+  id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  is_demo?: boolean;
+  points: number;
+  avatar_url?: string;
+  user_metadata?: { full_name?: string; phone?: string };
+};
 
-// Create the context
 export const AuthContext = createContext<AuthUser | null>(null);
 
-// Provider component
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const supabase = createClient();
 
   useEffect(() => {
+    let active = true;
     const fetchUser = async () => {
-      setLoading(true);
-
-      const { data: { session } } = await supabase.auth.getSession();
-
-      if (session?.user) {
-        // Fetch user points from profiles
-        const { data: profile, error } = await supabase
-          .from("profiles")
-          .select("points")
-          .eq("id", session.user.id)
-          .single();
-
-        if (error) {
-          console.error("Error fetching profile:", error.message);
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const data = await res.json();
+        if (!active) return;
+        if (data.user) {
+          setUser({
+            ...data.user,
+            points: data.profile?.points ?? 0,
+            avatar_url: data.profile?.avatar_url ?? undefined,
+            user_metadata: {
+              full_name: data.profile?.display_name || data.user.full_name,
+            },
+          });
+        } else {
+          setUser(null);
         }
-
-        setUser({ ...session.user, points: profile?.points });
-      } else {
-        setUser(null);
+      } catch {
+        if (active) setUser(null);
+      } finally {
+        if (active) setLoading(false);
       }
-
-      setLoading(false);
     };
 
     fetchUser();
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        supabase
-          .from("profiles")
-          .select("points")
-          .eq("id", session.user.id)
-          .single()
-          .then(({ data: profile }) => {
-            setUser({ ...session.user, points: profile?.points });
-          });
-      } else {
-        setUser(null);
-      }
-    });
-
-    return () => listener.subscription.unsubscribe();
+    window.addEventListener("w2w:refresh-user", fetchUser);
+    const interval = setInterval(fetchUser, 30_000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener("w2w:refresh-user", fetchUser);
+    };
   }, []);
 
   return (
@@ -89,5 +83,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Hook to use context
 export const useAuth = (): AuthUser | null => useContext(AuthContext);

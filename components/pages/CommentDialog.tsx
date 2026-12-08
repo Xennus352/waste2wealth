@@ -1,5 +1,6 @@
 "use client";
 
+import { usePreferences } from "@/context/PreferencesContext";
 import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
@@ -16,7 +17,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, Trash, TrashIcon, X } from "lucide-react";
 import { CommentWithUser } from "@/types";
 import { TimeFormatter } from "@/utils/timeFormatter";
-import { createClient } from "@/lib/supabase/client";
 
 type CommentDialogProps = {
   postId: string;
@@ -27,11 +27,20 @@ export const CommentDialog = ({
   postId,
   currentUserId,
 }: CommentDialogProps) => {
+  const { t } = usePreferences();
   const [comments, setComments] = useState<CommentWithUser[]>([]);
   const [newComment, setNewComment] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const scrollToBottom = () => {
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    }, 50);
+  };
   // Fetch comments for the post
   const fetchComments = async () => {
     try {
@@ -47,56 +56,11 @@ export const CommentDialog = ({
     fetchComments();
   }, []);
 
-  const scrollToBottom = () => {
-    setTimeout(() => {
-      scrollRef.current?.scrollTo({
-        top: scrollRef.current.scrollHeight,
-        behavior: "smooth",
-      });
-    }, 50);
-  };
-  const supabase = createClient();
-  // realtime comment
+  // Poll for new comments (replaces Supabase realtime)
   useEffect(() => {
-    const commentChannel = supabase.channel(`comments-post-${postId}`);
-
-    commentChannel
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "comments",
-          filter: `post_id=eq.${postId}`,
-        },
-        (payload) => {
-          const newComment = payload.new as CommentWithUser;
-          setComments((prev) => {
-            if (prev.find((c) => c.id === newComment.id)) return prev;
-            return [...prev, newComment];
-          });
-          scrollToBottom();
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "DELETE",
-          schema: "public",
-          table: "comments",
-          filter: `post_id=eq.${postId}`,
-        },
-        (payload) => {
-          console.log("DELETE payload:", payload);
-          const deletedComment = payload.old as CommentWithUser;
-          setComments((prev) => prev.filter((c) => c.id !== deletedComment.id));
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(commentChannel);
-    };
+    const interval = setInterval(fetchComments, 5_000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [postId]);
 
   const handleSubmit = async () => {
@@ -111,6 +75,7 @@ export const CommentDialog = ({
       });
 
       setNewComment("");
+      await fetchComments();
       scrollToBottom();
     } catch (err) {
       console.error(err);
@@ -135,65 +100,16 @@ export const CommentDialog = ({
     }
   };
 
-  // Typing indicator (dummy for trend effect)
-  const [typingUsers, setTypingUsers] = useState<string[]>([]);
-
-  // typing effect realtime
-  useEffect(() => {
-    if (!newComment.trim()) return;
-
-    // Send "typing" broadcast
-    supabase.channel(`comments-typing-${postId}`).send({
-      type: "broadcast",
-      event: "typing",
-      payload: {
-        userId: currentUserId,
-        typing: true,
-      },
-    });
-
-    const timeout = setTimeout(() => {
-      supabase.channel(`comments-typing-${postId}`).send({
-        type: "broadcast",
-        event: "typing",
-        payload: {
-          userId: currentUserId,
-          typing: false,
-        },
-      });
-    }, 2000); // stop typing after 2s of inactivity
-
-    return () => clearTimeout(timeout);
-  }, [newComment]);
-
-  useEffect(() => {
-    const typingSubscription = supabase
-      .channel(`comments-typing-${postId}`)
-      .on("broadcast", { event: "typing" }, (payload: any) => {
-        const { userId, typing } = payload.payload;
-        setTypingUsers((prev) => {
-          if (typing) {
-            if (!prev.includes(userId)) return [...prev, userId];
-          } else {
-            return prev.filter((id) => id !== userId);
-          }
-          return prev;
-        });
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(typingSubscription);
-    };
-  }, [postId]);
+  // Typing indicator is local-only; cross-user typing needs a realtime service.
+  const [typingUsers] = useState<string[]>([]);
 
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <div className="flex items-center gap-2 text-green-600 hover:text-green-700 transition-colors cursor-pointer font-semibold">
+        <button type="button" className="post-comment-button">
           <MessageCircle className="h-5 w-5" />
-          Comment
-        </div>
+          {t("Comment")}
+        </button>
       </DialogTrigger>
 
       <DialogContent className="w-full max-w-md sm:max-w-lg bg-eco-primarySoft dark:bg-gray-900 rounded-3xl shadow-2xl flex flex-col h-[80vh] p-5">
@@ -214,7 +130,7 @@ export const CommentDialog = ({
           <AnimatePresence initial={false}>
             {comments?.map((c: any) => {
               const isMine = c.user_id === currentUserId;
-              const createdAt = new Date(Date.parse(c.created_at + "Z"));
+              const createdAt = new Date(c.created_at);
 
               return (
                 <motion.div

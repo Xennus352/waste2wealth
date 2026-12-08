@@ -1,55 +1,70 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/server-client";
+import { pagination } from "@/lib/pagination";
+import { getDb } from "@/lib/mongodb";
+import { handleApiError } from "@/lib/api";
 
 export async function GET(req: NextRequest) {
   try {
-    // Fetch posts with profile info and counts
-    const { data, error } = await supabaseAdmin
-      .from("posts")
-      .select(
-        `
-        *,
-        profiles:profiles!inner (
-      id,
-      display_name,
-      avatar_url
-    ),
-    likes:likes!left (
-      id,
-      user_id
-    ),
-    comments:comments!left (
-      id,
-      user_id
-    )
-      `
-      )
-      .order("updated_at", { ascending: false });
+    const db = await getDb();
+    const { paged, limit, offset } = pagination(req.nextUrl.searchParams);
+    const owner = req.nextUrl.searchParams.get("owner");
+    const posts = await db
+      .collection("posts")
+      .aggregate([
+        { $match: { hidden: { $ne: true }, deleted_at: { $exists: false }, ...(owner ? { user_id: owner } : {}) } },
+        { $sort: { updated_at: -1, _id: 1 } },
+        { $skip: offset },
+        { $limit: limit + (paged ? 1 : 0) },
+        {
+          $lookup: {
+            from: "profiles",
+            localField: "user_id",
+            foreignField: "_id",
+            pipeline: [{ $project: { id: 1, display_name: 1, full_name: 1, avatar_url: 1 } }],
+            as: "profiles",
+          },
+        },
+        { $unwind: { path: "$profiles", preserveNullAndEmptyArrays: true } },
+        {
+          $lookup: {
+            from: "likes",
+            localField: "id",
+            foreignField: "post_id",
+            as: "likes",
+          },
+        },
+        {
+          $lookup: {
+            from: "comments",
+            localField: "id",
+            foreignField: "post_id",
+            pipeline: [{ $match: { deleted_at: { $exists: false } } }],
+            as: "comments",
+          },
+        },
+        {
+          $lookup: {
+            from: "shares",
+            localField: "id",
+            foreignField: "post_id",
+            as: "shares",
+          },
+        },
+        {
+          $addFields: {
+            likes_count: { $size: "$likes" },
+            comments_count: { $size: "$comments" },
+            shares_count: { $size: "$shares" },
+          },
+        },
+      ])
+      .toArray();
 
-    if (error) {
-      console.error("Supabase fetch error:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+    const hasMore = posts.length > limit;
+    const items = posts.slice(0, limit).map(({ _id, ...post }) => ({ id: _id, ...post }));
+    return NextResponse.json(paged ? { items, hasMore } : items);
 
-    // Map posts to include counts instead of arrays
-    const postsWithCounts = data?.map((post: any) => ({
-      ...post,
-      likes_count: post.likes?.length || 0,
-      comments_count: post.comments?.length || 0,
-      shares_count: post.shares?.length || 0,
-      likes: post.likes || [],
-      comments: post.comments || [],
-      shares: post.shares || [],
-    }));
-
-    return NextResponse.json(postsWithCounts, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-  } catch (err: any) {
-    console.error("Unexpected error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (error) {
+    return handleApiError(error);
   }
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Bell } from "lucide-react";
 
@@ -21,52 +20,44 @@ interface NotificationsProps {
 const Notifications: React.FC<NotificationsProps> = ({ userId }) => {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
+  const knownIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!userId) return;
+    let active = true;
 
-    const supabase = createClient();
-
-    // 1️⃣ Fetch existing notifications
     const fetchNotifications = async () => {
-      const { data } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-      if (data) setNotifications(data);
+      try {
+        const res = await fetch(`/api/get-notifications?userId=${encodeURIComponent(userId)}`, {
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (!active || !res.ok || !Array.isArray(data.notifications)) return;
+        const incoming: Notification[] = data.notifications;
+        const fresh = incoming.filter((n) => !n.read && !knownIds.current.has(n.id));
+        setNotifications(incoming);
+        knownIds.current = new Set(incoming.map((n) => n.id));
+        fresh.forEach((n) => toast.success(`${n.title}\n${n.message}`));
+      } catch {
+        /* ignore transient polling errors */
+      }
     };
+
     fetchNotifications();
-
-    // 2️⃣ Realtime subscription
-    const channel = supabase
-      .channel("user-notifications")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          const newNotification = payload.new as Notification;
-          setNotifications(prev => [newNotification, ...prev]);
-          toast.success(`${newNotification.title}\n${newNotification.message}`);
-        }
-      )
-      .subscribe();
-
+    const interval = setInterval(fetchNotifications, 10_000);
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      clearInterval(interval);
     };
   }, [userId]);
 
-  // 3️⃣ Mark notification as read
   const markAsRead = async (id: string) => {
-    const supabase = createClient();
-    await supabase.from("notifications").update({ read: true }).eq("id", id);
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    await fetch("/api/mark-notification-read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
 
   return (
@@ -76,7 +67,7 @@ const Notifications: React.FC<NotificationsProps> = ({ userId }) => {
         className="relative p-2 rounded-full hover:bg-gray-100"
       >
         <Bell className="w-6 h-6" />
-        {notifications.some(n => !n.read) && (
+        {notifications.some((n) => !n.read) && (
           <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
         )}
       </button>

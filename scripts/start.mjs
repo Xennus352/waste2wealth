@@ -1,0 +1,14 @@
+import { cp } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import env from '@next/env';
+env.loadEnvConfig(process.cwd());
+if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET must contain at least 32 characters');
+const root = process.cwd();
+process.env.UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || 'data/uploads');
+process.env.HOSTNAME = process.env.HOSTNAME || 'localhost';
+process.env.PORT = process.env.PORT || '3000';
+await cp(path.join(root, '.next/static'), path.join(root, '.next/standalone/.next/static'), { recursive: true });
+await cp(path.join(root, 'public'), path.join(root, '.next/standalone/public'), { recursive: true, filter: source => !source.startsWith(path.join(root, 'public/uploads')) });
+await import(pathToFileURL(path.join(root, '.next/standalone/server.js')).href);

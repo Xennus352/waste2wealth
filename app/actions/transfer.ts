@@ -1,5 +1,7 @@
-'use server'
-import { supabaseAdmin } from "@/lib/supabase/server-client";
+"use server";
+
+import { getCollection, newId, withTransaction } from "@/lib/mongodb";
+import { getCurrentUser } from "@/lib/auth";
 
 interface TransferPayload {
   senderId: string;
@@ -7,60 +9,60 @@ interface TransferPayload {
   amount: number;
 }
 
-export async function transferPoints({ senderId, receiverId, amount }: TransferPayload) {
-  if (!receiverId || amount <= 0 || senderId === receiverId) {
+export async function transferPoints({ receiverId, amount }: TransferPayload) {
+  const user = await getCurrentUser();
+  if (!user) return { success: false, message: "You must be signed in." };
+  if (!receiverId || !Number.isSafeInteger(amount) || amount <= 0 || user.id === receiverId) {
     return { success: false, message: "❌ Invalid input." };
   }
 
   try {
-    //Get current balances
-    const { data: sender } = await supabaseAdmin.from("profiles").select("points").eq("id", senderId).single();
-    const { data: receiver } = await supabaseAdmin.from("profiles").select("points").eq("id", receiverId).single();
+    return await withTransaction(async (session) => {
+      const profiles = await getCollection("profiles");
+      const receiver = await profiles.findOne({ _id: receiverId }, { session });
+      if (!receiver) throw new Error("Receiver account not found.");
+      if (!!receiver.is_demo !== !!user.is_demo) throw new Error("Demo and real accounts cannot transfer points to each other.");
 
-    if (!sender || !receiver) throw new Error("User accounts not found.");
-    if (sender.points < amount) throw new Error("Insufficient balance.");
+      const debited = await profiles.findOneAndUpdate(
+        { _id: user.id, points: { $gte: amount } },
+        { $inc: { points: -amount }, $set: { updated_at: new Date().toISOString() } }, { session }
+      );
+      if (!debited) throw new Error("Insufficient balance.");
 
-    // Perform updates
-    await supabaseAdmin.from("profiles").update({ points: sender.points - amount }).eq("id", senderId);
-    await supabaseAdmin.from("profiles").update({ points: receiver.points + amount }).eq("id", receiverId);
+      await profiles.updateOne(
+        { _id: receiverId },
+        { $inc: { points: amount }, $set: { updated_at: new Date().toISOString() } }, { session }
+      );
 
-    // THE TRANSACTION INSERT (The part that is failing)
-    const transactionData = [
-      {
-        user_id: senderId,
-        type: "transfer",
-        amount: amount,
-        status: "success",
-        created_at: new Date().toISOString()
-      },
-      {
-        user_id: receiverId,
-        type: "receive",
-        amount: amount,
-        status: "success",
-        created_at: new Date().toISOString()
-      }
-    ];
+      const now = new Date().toISOString();
+      await (await getCollection("transactions")).insertMany([
+        {
+          _id: newId(),
+          id: newId(),
+          is_demo: !!user.is_demo,
+          user_id: user.id,
+          type: "transfer",
+          counterparty_id: receiverId,
+          amount,
+          status: "success",
+          created_at: now,
+        },
+        {
+          _id: newId(),
+          id: newId(),
+          is_demo: !!user.is_demo,
+          user_id: receiverId,
+          type: "receive",
+          counterparty_id: user.id,
+          amount,
+          status: "success",
+          created_at: now,
+        },
+      ], { session });
 
-    const { error: transError } = await supabaseAdmin
-      .from("transactions")
-      .insert(transactionData);
-
-    if (transError) {
-      //  PRINT THE EXACT REASON IN  TERMINAL
-      // console.error("CRITICAL DATABASE ERROR:", {
-      //   message: transError.message,
-      //   details: transError.details,
-      //   hint: transError.hint,
-      //   code: transError.code
-      // });
-      throw new Error(`Table Insert Failed: ${transError.message}`);
-    }
-
-    return { success: true, message: "Transfer complete." };
-
-  } catch (err: any) {
-    console.error("Transfer failed:", err.message);
-    return { success: false, message: err.message };
+      return { success: true, message: "Transfer complete." };
+    });
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : "Transfer failed." };
   }
 }

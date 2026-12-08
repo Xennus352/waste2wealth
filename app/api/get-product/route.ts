@@ -1,31 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/client";
-
-const supabase = createClient();
+import { pagination, escapeSearch } from "@/lib/pagination";
+import { getDb } from "@/lib/mongodb";
+import { handleApiError } from "@/lib/api";
 
 export async function GET(req: NextRequest) {
   try {
-    const { data, error } = await supabase
-      .from("products")
-      .select(
-        `
-    *,
-    owner:profiles!inner(
-      id,
-      display_name,
-      avatar_url
-    )
-  `
-      )
-      .order("updated_at", { ascending: false });
-    if (error) {
-      console.error("Error fetching products:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+    const db = await getDb();
+    const params = req.nextUrl.searchParams;
+    const { paged, limit, offset } = pagination(params);
+    const query = params.get("q")?.trim() || "";
+    const material = params.get("material");
+    const sort = params.get("sort");
+    const match = { hidden: { $ne: true }, deleted_at: { $exists: false }, $and: [
+      { $or: [{ quality: { $gt: 0 } }, { quality: { $exists: false } }] },
+      ...(query ? [{ $or: [{ title: { $regex: escapeSearch(query), $options: "i" } }, { description: { $regex: escapeSearch(query), $options: "i" } }] }] : []),
+      ...(material ? [{ tags: { $regex: `^${escapeSearch(material)}$`, $options: "i" } }] : []),
+    ] };
+    const products = await db
+      .collection("products")
+      .aggregate([
+        { $match: match },
+        { $sort: sort === "price" ? { price: 1, _id: 1 } : { updated_at: sort === "old" ? 1 : -1, _id: 1 } },
+        { $skip: offset },
+        { $limit: limit + (paged ? 1 : 0) },
+        {
+          $lookup: {
+            from: "profiles",
+            localField: "ownerId",
+            foreignField: "_id",
+            pipeline: [{ $project: { id: 1, display_name: 1, full_name: 1, avatar_url: 1 } }],
+            as: "owner",
+          },
+        },
+        { $unwind: { path: "$owner", preserveNullAndEmptyArrays: true } },
+      ])
+      .toArray();
 
-    return NextResponse.json(data, { status: 200 });
-  } catch (err: any) {
-    console.error("Unexpected error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const hasMore = products.length > limit;
+    const items = products.slice(0, limit).map(({ _id, ...product }) => ({ id: _id, ...product }));
+    return NextResponse.json(paged ? { items, hasMore } : items);
+
+  } catch (error) {
+    return handleApiError(error);
   }
 }

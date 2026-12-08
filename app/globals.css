@@ -2,31 +2,707 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   WASTE TO WEALTH — DESIGN TOKENS
+   Deep forest green + light milk green.
+   Every colour is exposed twice: a hex value for plain CSS
+   (used by app/legacy.css) and an "R G B" triplet so Tailwind
+   opacity modifiers (bg-surface/60) keep working.
+   ============================================================ */
 
-/* Chrome, Safari, Edge, Opera */
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
+:root {
+  /* ---- Deep green scale ------------------------------------ */
+  --brand-50: #f1f9f1;
+  --brand-100: #e2f3e1;
+  --brand-200: #c6e7c5;
+  --brand-300: #9ed6a0;
+  --brand-400: #6cbd76;
+  --brand-500: #3f9e55;
+  --brand-600: #22813f;
+  --brand-700: #166534;
+  --brand-800: #0f4d29;
+  --brand-900: #0a3820;
+  --brand-950: #052518;
+
+  /* ---- Milk green neutrals --------------------------------- */
+  --milk-50: #f8fbf5;
+  --milk-100: #f1f8ed;
+  --milk-200: #e7f2e1;
+  --milk-300: #d8e9cf;
+  --milk-400: #bfd8b4;
+
+  /* ---- Semantic surfaces ----------------------------------- */
+  --page: #f4faf0;
+  --page-rgb: 244 250 240;
+
+  --surface: #ffffff;
+  --surface-rgb: 255 255 255;
+
+  --surface-elevated: #ffffff;
+  --surface-elevated-rgb: 255 255 255;
+
+  --surface-alt: #eaf4e3;
+  --surface-alt-rgb: 234 244 227;
+
+  --ink: #0b2418;
+  --ink-rgb: 11 36 24;
+
+  --ink-muted: #3d5a49;
+  --ink-muted-rgb: 61 90 73;
+
+  --ink-subtle: #5c7867;
+  --ink-subtle-rgb: 92 120 103;
+
+  --line: #d9e8d0;
+  --line-rgb: 217 232 208;
+
+  --line-strong: #bed6b3;
+  --line-strong-rgb: 190 214 179;
+
+  /* ---- Accent ---------------------------------------------- */
+  --accent: #166534;
+  --accent-rgb: 22 101 52;
+
+  --accent-hover: #0f4d29;
+  --accent-light: #e4f3dd;
+  --accent-light-rgb: 228 243 221;
+  --accent-foreground: #ffffff;
+  --accent-foreground-rgb: 255 255 255;
+
+  /* ---- Legacy aliases used by app/legacy.css --------------- */
+  --muted-ink: var(--ink-muted);
+  --eco-primary: #166534;
+  --eco-soft: #e4f3dd;
+  --brand-dark: #0a3820;
+
+  /* ---- Status ---------------------------------------------- */
+  --success: #166534;
+  --success-bg: #e4f3dd;
+  --warning: #a86a09;
+  --warning-bg: #fdf4e0;
+  --error: #b3261e;
+  --error-bg: #fdecea;
+
+  /* ---- shadcn / ui primitives ------------------------------ */
+  --background: 96 50% 96%;
+  --foreground: 150 53% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 150 53% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 150 53% 9%;
+  --primary: 150 65% 24%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 100 43% 92%;
+  --secondary-foreground: 150 53% 12%;
+  --muted: 100 43% 92%;
+  --muted-foreground: 145 20% 30%;
+  --accent-hsl: 100 43% 92%;
+  --destructive: 4 71% 41%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 104 33% 86%;
+  --input: 104 33% 82%;
+  --ring: 150 65% 24%;
+
+  /* ---- Typography ------------------------------------------ */
+  --font-display: var(--font-outfit), "Noto Sans Myanmar", system-ui, sans-serif;
+  --font-text: var(--font-outfit), "Noto Sans Myanmar", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 600;
+  --text-weight: 400;
+  --display-tracking: -0.02em;
+  --display-tracking-tight: -0.03em;
+
+  /* ---- Spacing --------------------------------------------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* ---- Radius ---------------------------------------------- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+
+  /* ---- Shadows (tinted green) ------------------------------ */
+  --shadow-xs: 0 1px 2px rgb(10 56 32 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(10 56 32 / 0.08), 0 1px 2px rgb(10 56 32 / 0.05);
+  --shadow-md: 0 4px 10px -2px rgb(10 56 32 / 0.1), 0 2px 4px -2px rgb(10 56 32 / 0.06);
+  --shadow-lg: 0 12px 24px -6px rgb(10 56 32 / 0.12), 0 4px 8px -4px rgb(10 56 32 / 0.06);
+  --shadow-xl: 0 24px 40px -12px rgb(10 56 32 / 0.16), 0 8px 16px -8px rgb(10 56 32 / 0.08);
+  --shadow-2xl: 0 32px 64px -16px rgb(10 56 32 / 0.22);
+
+  /* ---- Motion ---------------------------------------------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 350ms;
+
+  /* ---- Layers ---------------------------------------------- */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-modal: 300;
+  --z-popover: 400;
+  --z-toast: 500;
+
+  color-scheme: light;
+}
+
+.dark {
+  --page: #06130d;
+  --page-rgb: 6 19 13;
+
+  --surface: #0c1f17;
+  --surface-rgb: 12 31 23;
+
+  --surface-elevated: #11291f;
+  --surface-elevated-rgb: 17 41 31;
+
+  --surface-alt: #142e23;
+  --surface-alt-rgb: 20 46 35;
+
+  --ink: #e9f4ea;
+  --ink-rgb: 233 244 234;
+
+  --ink-muted: #a7c2b2;
+  --ink-muted-rgb: 167 194 178;
+
+  --ink-subtle: #8aa796;
+  --ink-subtle-rgb: 138 167 150;
+
+  --line: #1e3b2c;
+  --line-rgb: 30 59 44;
+
+  --line-strong: #2b503a;
+  --line-strong-rgb: 43 80 58;
+
+  --accent: #56c98a;
+  --accent-rgb: 86 201 138;
+
+  --accent-hover: #7ad9a4;
+  --accent-light: #123322;
+  --accent-light-rgb: 18 51 34;
+  --accent-foreground: #04150d;
+  --accent-foreground-rgb: 4 21 13;
+
+  --muted-ink: var(--ink-muted);
+  --eco-primary: #8fd9a8;
+  --eco-soft: #123322;
+  --brand-dark: #0e3b2b;
+
+  --success: #7ad9a4;
+  --success-bg: #123322;
+  --warning: #f0c36b;
+  --warning-bg: #33280f;
+  --error: #f2938c;
+  --error-bg: #3a1a17;
+
+  --background: 150 52% 5%;
+  --foreground: 120 33% 94%;
+  --card: 150 44% 8%;
+  --card-foreground: 120 33% 94%;
+  --popover: 150 44% 8%;
+  --popover-foreground: 120 33% 94%;
+  --primary: 148 50% 57%;
+  --primary-foreground: 150 60% 6%;
+  --secondary: 150 35% 13%;
+  --secondary-foreground: 120 33% 94%;
+  --muted: 150 35% 13%;
+  --muted-foreground: 145 15% 68%;
+  --accent-hsl: 150 35% 15%;
+  --destructive: 3 62% 62%;
+  --destructive-foreground: 150 60% 6%;
+  --border: 150 25% 17%;
+  --input: 150 25% 22%;
+  --ring: 148 50% 57%;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 4px 10px -2px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 12px 24px -6px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.4);
+  --shadow-xl: 0 24px 40px -12px rgb(0 0 0 / 0.6), 0 8px 16px -8px rgb(0 0 0 / 0.45);
+  --shadow-2xl: 0 32px 64px -16px rgb(0 0 0 / 0.7);
+
+  color-scheme: dark;
+}
+
+/* ============================================================
+   BASE
+   ============================================================ */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  font-size: clamp(16.5px, 0.85vw + 13.5px, 18.5px);
+  scroll-behavior: smooth;
+}
+
+body {
   margin: 0;
+  font-family: var(--font-text);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--ink);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
 
-/* Firefox */
-input[type=number] {
-  -moz-appearance: textfield;
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  line-height: 1.18;
+  letter-spacing: var(--display-tracking);
+  color: var(--ink);
+  text-wrap: balance;
 }
 
+h1 { font-size: clamp(2.25rem, 4.6vw, 3.75rem); letter-spacing: var(--display-tracking-tight); }
+h2 { font-size: clamp(1.75rem, 3.2vw, 2.55rem); letter-spacing: var(--display-tracking-tight); }
+h3 { font-size: clamp(1.35rem, 2.3vw, 1.75rem); }
+h4 { font-size: clamp(1.15rem, 1.9vw, 1.45rem); }
 
-/* Hide scrollbar for all elements in Webkit browsers (Chrome, Safari) */
-*::-webkit-scrollbar {
-  display: none; /* Hides the scrollbar */
+::selection {
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 
-/* Hide scrollbar for all elements in Firefox */
-* {
-  scrollbar-width: none; /* Hides the scrollbar */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* Optional: For Internet Explorer and Edge */
-* {
-  -ms-overflow-style: none; /* Hides the scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: var(--radius-full);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-subtle);
+}
+
+/* ============================================================
+   TYPOGRAPHY HELPERS
+   ============================================================ */
+.lead {
+  font-size: 1.0625rem;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+
+.small {
+  font-size: 0.875rem;
+  color: var(--ink-subtle);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.text-gradient {
+  background: linear-gradient(100deg, var(--brand-700), var(--brand-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .text-gradient {
+  background: linear-gradient(100deg, var(--brand-300), var(--brand-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ============================================================
+   LAYOUT HELPERS
+   ============================================================ */
+.container {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .container { padding-inline: 2rem; }
+}
+
+@media (min-width: 1280px) {
+  .container { padding-inline: 3rem; }
+}
+
+.section {
+  padding-block: 4rem;
+}
+
+@media (min-width: 768px) {
+  .section { padding-block: 5.5rem; }
+}
+
+@media (min-width: 1024px) {
+  .section { padding-block: 7rem; }
+}
+
+/* ============================================================
+   COMPONENTS
+   ============================================================ */
+@layer components {
+  /* ---- Buttons ------------------------------------------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: var(--font-text);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    min-height: 2.875rem;
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--radius-full);
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn:not(:disabled):active {
+    transform: translateY(1px);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-foreground);
+    box-shadow: 0 1px 2px rgb(10 56 32 / 0.18);
+  }
+  .btn-primary:not(:disabled):hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .btn-secondary:not(:disabled):hover {
+    background: var(--surface-alt);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink-muted);
+  }
+  .btn-ghost:not(:disabled):hover {
+    background: var(--surface-alt);
+    color: var(--ink);
+  }
+
+  .btn-outline {
+    background: transparent;
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-outline:not(:disabled):hover {
+    background: var(--accent-light);
+  }
+
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0.4rem 0.95rem;
+    font-size: 0.8125rem;
+    border-radius: var(--radius-full);
+  }
+
+  .btn-lg {
+    min-height: 3.25rem;
+    padding: 0.95rem 2rem;
+    font-size: 1rem;
+    border-radius: var(--radius-full);
+  }
+
+  .btn-icon {
+    min-height: 2.5rem;
+    width: 2.5rem;
+    padding: 0;
+    border-radius: var(--radius-full);
+  }
+
+  /* ---- Cards --------------------------------------------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow var(--duration-normal) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      transform var(--duration-normal) var(--ease-out);
+  }
+
+  .card-elevated {
+    box-shadow: var(--shadow-lg);
+  }
+
+  .card-interactive:hover {
+    box-shadow: var(--shadow-xl);
+    border-color: var(--line-strong);
+    transform: translateY(-3px);
+  }
+
+  /* ---- Forms --------------------------------------------- */
+  .input {
+    width: 100%;
+    min-height: 2.875rem;
+    font-family: var(--font-text);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    padding: 0.65rem 0.9rem;
+    transition: border-color var(--duration-fast) var(--ease-out),
+      box-shadow var(--duration-fast) var(--ease-out);
+  }
+
+  .input::placeholder {
+    color: var(--ink-subtle);
+  }
+
+  /* Focus stays quiet: no ring, no border colour jump. */
+  .input:focus {
+    outline: none;
+    border-color: var(--line-strong);
+    box-shadow: none;
+  }
+
+  .label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 0.4rem;
+  }
+
+  .helper-text {
+    font-size: 0.8125rem;
+    color: var(--ink-subtle);
+    margin-top: 0.35rem;
+  }
+
+  .error-text {
+    font-size: 0.8125rem;
+    color: var(--error);
+    margin-top: 0.35rem;
+  }
+
+  /* ---- Badges -------------------------------------------- */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+  }
+
+  .badge-primary {
+    background: var(--accent-light);
+    color: var(--accent);
+  }
+  .badge-success {
+    background: var(--success-bg);
+    color: var(--success);
+  }
+  .badge-warning {
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+  .badge-error {
+    background: var(--error-bg);
+    color: var(--error);
+  }
+  .badge-neutral {
+    background: var(--surface-alt);
+    color: var(--ink-muted);
+    border: 1px solid var(--line);
+  }
+}
+
+/* ============================================================
+   GRIDS
+   ============================================================ */
+.grid-auto-fit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+}
+
+.grid-auto-fill {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.5rem;
+}
+
+@media (max-width: 480px) {
+  .grid-auto-fit,
+  .grid-auto-fill {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================
+   IMAGE HELPERS
+   ============================================================ */
+.img-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ============================================================
+   MOTION
+   ============================================================ */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.animate-fade-in { animation: fade-in var(--duration-normal) var(--ease-out) both; }
+.animate-slide-up { animation: slide-up var(--duration-slow) var(--ease-out) both; }
+.animate-float { animation: float-soft 6s var(--ease-in-out) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .animate-fade-in,
+  .animate-slide-up,
+  .animate-float {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================
+   BURMESE TYPOGRAPHY
+   Noto Sans Myanmar needs more leading and no negative tracking.
+   ============================================================ */
+html[lang="my"] body,
+html[lang="my"] input,
+html[lang="my"] textarea,
+html[lang="my"] select,
+html[lang="my"] button {
+  font-family: var(--font-myanmar), "Noto Sans Myanmar", var(--font-text);
+  letter-spacing: 0;
+}
+
+html[lang="my"] body {
+  line-height: 1.95;
+}
+
+html[lang="my"] h1,
+html[lang="my"] h2,
+html[lang="my"] h3,
+html[lang="my"] h4,
+html[lang="my"] h5,
+html[lang="my"] h6 {
+  letter-spacing: 0;
+  line-height: 1.6;
+  font-weight: 600;
+}
+
+html[lang="my"] h1 { font-size: clamp(2rem, 3.8vw, 3rem); }
+html[lang="my"] h2 { font-size: clamp(1.65rem, 2.8vw, 2.25rem); }
+html[lang="my"] h3 { font-size: clamp(1.25rem, 2.1vw, 1.6rem); }
+
+html[lang="my"] p,
+html[lang="my"] .lead {
+  line-height: 2;
+}
+
+html[lang="my"] .eyebrow {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+html[lang="my"] .btn {
+  line-height: 1.7;
+  padding-block: 0.55rem;
+}
+
+html[lang="my"] .badge {
+  line-height: 1.8;
+  padding-block: 0.1rem;
+}
+
+/* ============================================================
+   PRINT
+   ============================================================ */
+@media print {
+  .no-print { display: none !important; }
 }

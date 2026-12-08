@@ -1,61 +1,62 @@
-import { createClient } from "@/lib/supabase/client";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { pagination } from "@/lib/pagination";
+import { getDb } from "@/lib/mongodb";
+import { ApiError, handleApiError, requireUser } from "@/lib/api";
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
-    const url = new URL(req.url);
-    const userId = url.searchParams.get("userId");
-    if (!userId)
-      return NextResponse.json({ message: "Missing userId" }, { status: 400 });
+    const user = await requireUser();
+    const requested = req.nextUrl.searchParams.get("userId");
+    if (requested && requested !== user.id) throw new ApiError("Not allowed.", 403);
 
-    const supabase = createClient();
+    const db = await getDb();
+    const { paged, limit, offset } = pagination(req.nextUrl.searchParams);
+    const orders = await db
+      .collection("orders")
+      .aggregate([
+        { $match: { deleted_at: { $exists: false }, $or: [{ user_id: user.id }, { seller_id: user.id }] } },
+        { $sort: { created_at: -1, _id: 1 } },
+        { $skip: offset },
+        { $limit: limit + (paged ? 1 : 0) },
+        {
+          $lookup: {
+            from: "products",
+            localField: "product_id",
+            foreignField: "_id",
+            as: "product",
+          },
+        },
+        { $unwind: { path: "$product", preserveNullAndEmptyArrays: true } },
+        {
+          $lookup: {
+            from: "profiles",
+            localField: "seller_id",
+            foreignField: "_id",
+            as: "seller",
+          },
+        },
+        { $unwind: { path: "$seller", preserveNullAndEmptyArrays: true } },
+      ])
+      .toArray();
 
-    // Fetch orders where user is buyer or seller
-    const { data: orders, error: ordersError } = await supabase
-      .from("orders")
-      .select("*")
-      .or(`user_id.eq.${userId},seller_id.eq.${userId}`)
-      .order("created_at", { ascending: false });
-
-    if (ordersError) {
-      console.error("Orders fetch error:", ordersError);
-      return NextResponse.json(
-        { message: "Failed to fetch orders", details: ordersError },
-        { status: 500 }
-      );
-    }
-
-    if (!orders || orders.length === 0) {
-      return NextResponse.json({ orders: [] });
-    }
-
-    //  Fetch related products
-    const productIds = orders.map(o => o.product_id);
-    const { data: products } = await supabase
-      .from("products")
-      .select("id, title, price, description , photo")
-      .in("id", productIds);
-
-    //  Fetch related sellers
-    const sellerIds = orders.map(o => o.seller_id);
-    const { data: sellers } = await supabase
-      .from("profiles")
-      .select("id, display_name")
-      .in("id", sellerIds);
-
-    //  Merge data
-    const enrichedOrders = orders.map(order => ({
-      ...order,
-      product: products?.find(p => p.id === order.product_id) || null,
-      seller: sellers?.find(s => s.id === order.seller_id) || null
-    }));
-
-    return NextResponse.json({ orders: enrichedOrders });
-  } catch (err: any) {
-    console.error("Unexpected error:", err);
-    return NextResponse.json(
-      { message: err.message || "Internal Server Error" },
-      { status: 500 }
-    );
+    const items = orders.slice(0, limit).map(({ _id, ...order }) => ({
+        id: _id,
+        ...order,
+        product: order.product
+          ? {
+              id: order.product._id,
+              title: order.product.title,
+              description: order.product.description,
+              price: order.product.price,
+              photo: order.product.photo,
+            }
+          : null,
+        seller: order.seller
+          ? { id: order.seller._id, display_name: order.seller.display_name }
+          : null,
+      }));
+    return NextResponse.json(paged ? { items, hasMore: orders.length > limit } : { orders: items });
+  } catch (error) {
+    return handleApiError(error);
   }
 }

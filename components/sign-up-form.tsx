@@ -1,7 +1,6 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,7 +28,6 @@ export function SignUpForm({
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    const supabase = createClient();
     setIsLoading(true);
     setError(null);
 
@@ -40,36 +38,16 @@ export function SignUpForm({
     }
 
     try {
-      // Sign up user
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-        },
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.message || "Sign up failed");
 
-      if (error) throw error;
-
-      if (data.user) {
-        // Ensure profile with correct payload
-        const res = await fetch("/api/ensure-profile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: data.user.id,
-            display_name: data.user.email?.split("@")[0] || "",
-            phone: "",
-          }),
-        });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err?.error || "Failed to create profile");
-        }
-      }
-
-      router.push("/auth/login");
+      router.push("/");
+      router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "An error occurred");
     } finally {

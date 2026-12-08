@@ -1,71 +1,54 @@
+import { requireFeature } from "@/lib/app-settings";
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/client";
+import { getCollection, newId } from "@/lib/mongodb";
+import { saveImage } from "@/lib/storage";
+import { ApiError, handleApiError, requireUser } from "@/lib/api";
 
 export async function POST(req: NextRequest) {
-  const supabase = createServerClient();
-  const body = await req.json();
-  const { userId, title, description, price, stock, tags, images } = body;
-
-  if (
-    !userId ||
-    !title ||
-    !description ||
-    price === undefined ||
-    stock === undefined
-  ) {
-    return NextResponse.json(
-      { error: "Missing required fields" },
-      { status: 400 }
-    );
-  }
-
   try {
-    let uploadedUrls: string[] = [];
-
-    // Upload images to Supabase storage
-    if (images && images.length > 0) {
-      for (const image of images) {
-        const buffer = Buffer.from(image.fileData, "base64");
-        const fileName = `${userId}-${Date.now()}-${Math.floor(
-          Math.random() * 1000
-        )}-${image.fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("product-images")
-          .upload(fileName, buffer, { upsert: true });
-
-        if (uploadError) throw uploadError;
-
-        const { data } = supabase.storage
-          .from("product-images")
-          .getPublicUrl(fileName);
-        uploadedUrls.push(data.publicUrl);
-      }
+    await requireFeature("marketplace_enabled");
+    const user = await requireUser();
+    const body = await req.json();
+    const title = String(body.title || "").trim();
+    const description = String(body.description || "").trim();
+    const price = Number(body.price);
+    const quality = Number(body.stock ?? body.quality);
+    if (!title || !description || !Number.isSafeInteger(price) || price < 0 || !Number.isSafeInteger(quality) || quality < 0) {
+      throw new ApiError("Title, description, a valid price and stock are required.", 400);
     }
 
-    // Insert into products table
-    const { data, error } = await supabase
-      .from("products")
-      .insert([
-        {
-          ownerId: userId,
-          title,
-          description,
-          price,
-          quality: stock, // your 'stock' is stored in 'quality'
-          photo: uploadedUrls.length > 0 ? uploadedUrls[0] : null, // store first image as 'photo'
-          tags,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ])
-      .select();
+    let photo = "";
+    const image = Array.isArray(body.images) ? body.images[0] : body.image;
+    if (!image?.fileData) throw new ApiError("Add a product photo before publishing.", 400);
+    if (image?.fileData) {
+      photo = await saveImage({
+        fileData: String(image.fileData),
+        fileName: String(image.fileName || "product-image"),
+      });
+    }
 
-    if (error) throw error;
-
-    return NextResponse.json({ message: "Product created", product: data[0] });
-  } catch (err: any) {
-    console.error("CREATE PRODUCT ERROR:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const now = new Date().toISOString();
+    const id = newId();
+    const product = {
+      _id: id,
+      id,
+      is_demo: !!user.is_demo,
+      ownerId: user.id,
+      title,
+      description,
+      price,
+      quality,
+      photo,
+      tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
+      created_at: now,
+      updated_at: now,
+    };
+    const products = await getCollection("products");
+    await products.insertOne(product);
+    const { _id, ...publicProduct } = product;
+    void _id;
+    return NextResponse.json({ message: "Product created", product: publicProduct });
+  } catch (error) {
+    return handleApiError(error);
   }
 }

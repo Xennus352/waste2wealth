@@ -1,51 +1,34 @@
-import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/client";
+import { NextResponse } from "next/server";
+import { getCollection } from "@/lib/mongodb";
+import { ApiError, handleApiError, requireUser } from "@/lib/api";
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   try {
-    const { userId, display_name, phone } = await req.json();
-
-    if (!userId) {
-      return NextResponse.json({ error: "User ID missing" }, { status: 400 });
-    }
-
-    const supabase = createClient();
-
-    // Check if profile exists
-    const { data: existingProfile, error: selectError } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .single();
-
-    if (selectError && selectError.code !== "PGRST116") {
-      // PGRST116 = no rows found, safe to insert
-      console.error("Select profile error:", selectError);
-      return NextResponse.json({ error: selectError.message }, { status: 500 });
-    }
-
-    if (!existingProfile) {
-      const { error: insertError } = await supabase.from("profiles").insert({
-        id: userId,
-        display_name: display_name || "",
-        phone: phone || "",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+    const user = await requireUser();
+    const body = await req.json().catch(() => ({}));
+    const profiles = await getCollection("profiles");
+    const existing = await profiles.findOne({ _id: user.id });
+    if (!existing) {
+      const now = new Date().toISOString();
+      await profiles.insertOne({
+        _id: user.id,
+        id: user.id,
+        user_id: user.id,
+        email: user.email,
+        display_name: String(body.display_name || user.full_name || ""),
+        phone: String(body.phone || ""),
+        avatar_url: null,
+        bio: "",
+        points: 100,
+        created_at: now,
+        updated_at: now,
       });
-
-      if (insertError) {
-        console.error("Insert profile error:", insertError);
-        return NextResponse.json({ error: insertError.message }, { status: 500 });
-      }
     }
-
-    // Always return JSON
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    console.error("Unexpected API error:", err);
-    return NextResponse.json(
-      { error: err?.message || "Failed to create profile" },
-      { status: 500 }
-    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    return handleApiError(error);
   }
 }

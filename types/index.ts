@@ -1,4 +1,9 @@
-import type { User } from "@supabase/supabase-js";
+export type User = {
+  id: string;
+  email: string;
+  full_name?: string;
+  role?: string;
+};
 
 export type UserProfile = {
   id: string;
@@ -30,8 +35,8 @@ export type CommentWithUser = {
   id: string;
   user_id: string;
   content: string;
-  created_at: Date;
-  users: {
+  created_at: string;
+  profiles?: {
     id: string;
     display_name: string;
     avatar_url?: string;
@@ -44,6 +49,7 @@ export type Share = {
 };
 
 export type PostData = {
+  is_demo?: boolean;
   id: string;
   user_id: string;
   description: string;
