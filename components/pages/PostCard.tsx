@@ -140,7 +140,10 @@ export function PostCard({
 
       <div className="social-post-body">
         <Link href={`/post/${post.id}`} className="post-text block">
-          <p className="text-ink whitespace-pre-wrap">{post.description}</p>
+          <div
+            className="text-ink prose prose-sm max-w-none rich-text-content"
+            dangerouslySetInnerHTML={{ __html: post.description || "" }}
+          />
         </Link>
         {post.tags && post.tags.length > 0 && (
           <div className="product-tags mt-4 flex flex-wrap gap-2">

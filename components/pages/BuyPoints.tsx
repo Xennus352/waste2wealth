@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { usePreferences } from "@/context/PreferencesContext";
+import { notifyIsland } from "@/lib/island";
 
 type Package = { id: string; points: number; mmk: number; label: string; priceLabel: string };
 type Recent = {
@@ -150,6 +151,11 @@ export default function BuyPoints() {
       setReceipt(null);
       if (fileInput.current) fileInput.current.value = "";
       toast.success(t("Receipt sent. Your points will be added after admin approval."));
+      notifyIsland({
+        title: t("Receipt sent for review"),
+        message: t("Your points will be added automatically after the admin approves your payment."),
+        tone: "success",
+      });
       await refresh().catch(() => undefined);
     } catch (error) {
       toast.error((error as Error).message);

@@ -52,7 +52,9 @@ export function LoginForm({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader>
-          <img src="/logo.png" alt="Waste to Wealth" width={56} height={56} className="mb-2 h-14 w-14 object-contain" />
+          <span className="auth-logo" aria-hidden="true">
+            <img src="/logo-mark.png" alt="" width={40} height={40} />
+          </span>
           <CardTitle className="text-2xl">Login</CardTitle>
           <CardDescription>
             Enter your email below to login to your account

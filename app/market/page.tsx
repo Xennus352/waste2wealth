@@ -51,25 +51,20 @@ export default function Market() {
 
   return (
     <div className="page-container">
-      {/* Page Header */}
+      {/* Page Header - Clean & Minimal */}
       <div className="page-heading">
         <div>
           <div className="eyebrow">
             <ShoppingBag className="w-5 h-5" aria-hidden="true" />
             {t("Marketplace")}
           </div>
-          <h1>{t("Give good things a second life.")}</h1>
-          <p>{t("Find recycled materials and community-made products. Pay with the points you earn.")}</p>
+          <h1>{t("Available products")}</h1>
         </div>
         <Link href="/profile?tab=sell" className="btn btn-primary">
           <Plus className="w-4 h-4" aria-hidden="true" />
           {t("Sell a product")}
         </Link>
       </div>
-
-      <p className="preview-note text-sm text-ink-subtle text-center max-w-2xl mx-auto mb-8">
-        {t("Some accounts and activity are generated previews with reference photos.")}
-      </p>
 
       {/* Points Banner */}
       <div className="card card-elevated mb-8" style={{ background: "linear-gradient(135deg, var(--accent-light) 0%, var(--brand-100) 100%)" }}>
@@ -126,10 +121,11 @@ export default function Market() {
               <label htmlFor="sort-select" className="sr-only">{t("Sort by")}</label>
               <select
                 id="sort-select"
-                className="input w-full appearance-none bg-surface"
+                className="input w-full appearance-none"
                 value={sort}
                 onChange={e => setSort(e.target.value)}
                 aria-label={t("Sort by")}
+                style={{ color: "var(--ink)", backgroundColor: "var(--glass-bg)" }}
               >
                 <option value="latest">{t("Latest first")}</option>
                 <option value="old">{t("Oldest first")}</option>
@@ -203,39 +199,17 @@ export default function Market() {
             {records.length} {t("products")}{hasMore ? "+" : ""}
           </span>
         </div>
-        {records.length > 0 && (
-          <div className="shelf-tools">
-            <button
-              type="button"
-              className="shelf-nav"
-              onClick={() => scrollShelf(-1)}
-              aria-label={t("Scroll products left")}
-            >
-              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="shelf-nav"
-              onClick={() => scrollShelf(1)}
-              aria-label={t("Scroll products right")}
-            >
-              <ChevronRight className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* Product shelf: one swipeable row so each card stays readable */}
+      {/* Product Grid: responsive vertical grid, max 3 columns */}
       {records.length > 0 && (
         <div
-          className="product-shelf mb-8"
-          ref={shelfRef}
+          className="product-grid mb-8"
           role="list"
-          tabIndex={0}
           aria-label={t("Available products")}
         >
           {records.map(product => (
-            <div key={product.id} role="listitem" className="product-shelf-item">
+            <div key={product.id} role="listitem" className="product-grid-item">
               <ProductCard {...product} />
             </div>
           ))}

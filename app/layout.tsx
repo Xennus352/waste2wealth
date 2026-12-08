@@ -5,10 +5,14 @@ import { Noto_Sans_Myanmar, Outfit } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import "./legacy.css";
+import "./glass.css";
 import { AuthProvider } from "@/context/AuthContext";
 import Navbar from "@/components/pages/Navbar";
 import { Toaster } from "react-hot-toast";
 import { PreferencesProvider } from "@/context/PreferencesContext";
+import AuroraField from "@/components/visual/AuroraField";
+import DynamicIsland from "@/components/visual/DynamicIsland";
+import LiquidMotion from "@/components/visual/LiquidMotion";
 
 const defaultUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
@@ -48,6 +52,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body suppressHydrationWarning={true} className="antialiased">
+        <AuroraField />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
@@ -60,6 +65,8 @@ export default function RootLayout({
               <Navbar />
               <main id="main-content" className="app-content"><AppMotion>{children}</AppMotion></main>
               <Toaster position="top-right" toastOptions={{ className: "app-toast" }} />
+              <DynamicIsland />
+              <LiquidMotion />
               <DecemberEffect />
             </div>
           </AuthProvider>

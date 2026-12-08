@@ -4,6 +4,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { transferPoints } from "@/app/actions/transfer";
+import { notifyIsland } from "@/lib/island";
 
 export default function TransferPoints() {
   const [userId, setUserId] = useState("");
@@ -22,7 +23,7 @@ export default function TransferPoints() {
       const res = await transferPoints({ senderId: user.id, receiverId: userId.trim(), amount: Number(amount) });
       setFailed(!res.success);
       setMessage(res.success ? t("Points sent successfully.") : t(res.message));
-      if (res.success) { setUserId(""); setAmount(""); window.dispatchEvent(new Event("w2w:refresh-user")); }
+      if (res.success) { setUserId(""); setAmount(""); window.dispatchEvent(new Event("w2w:refresh-user")); notifyIsland({ title: t("Points sent successfully."), message: `${Number(amount).toLocaleString()} ${t("points")}`, tone: "success" }); }
     } catch { setFailed(true); setMessage(t("Connection error. Please try again.")); }
     finally { setLoading(false); }
   };
