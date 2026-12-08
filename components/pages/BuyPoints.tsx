@@ -93,7 +93,7 @@ export default function BuyPoints() {
 
   useEffect(() => {
     if (!data?.recent.some((row) => row.status === "pending")) return;
-    const timer = window.setInterval(() => { void refresh().catch(() => undefined); }, 15_000);
+    const timer = window.setInterval(() => { if (document.hidden) return; void refresh().catch(() => undefined); }, 60_000);
     return () => window.clearInterval(timer);
   }, [data?.recent, refresh]);
 

@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     fetchUser();
     window.addEventListener("w2w:refresh-user", fetchUser);
-    const interval = setInterval(fetchUser, 30_000);
+    const interval = setInterval(() => { if (!document.hidden) void fetchUser(); }, 120_000);
     return () => {
       active = false;
       clearInterval(interval);

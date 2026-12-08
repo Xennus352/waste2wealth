@@ -14,8 +14,9 @@ export default function OrderLists({ userId }: { userId: string }) {
   useEffect(() => {
     const abort = new AbortController();
     const interval = setInterval(async () => {
+      if (document.hidden) return;
       try { const res = await fetch(`${url}&paged=1&limit=100`, { signal: abort.signal }); if (!res.ok) return; const data = await res.json(); setRecords(previous => previous.map(item => data.items.find((row: Order) => row.id === item.id) || item)); } catch { /* next poll retries */ }
-    }, 15000);
+    }, 60_000);
     return () => { abort.abort(); clearInterval(interval); };
   }, [url, setRecords]);
   const handleAction = async (id: string, action: "confirmed" | "canceled") => {

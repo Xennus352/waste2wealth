@@ -44,7 +44,7 @@ const Notifications: React.FC<NotificationsProps> = ({ userId }) => {
     };
 
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 10_000);
+    const interval = setInterval(() => { if (!document.hidden) void fetchNotifications(); }, 60_000);
     return () => {
       active = false;
       clearInterval(interval);

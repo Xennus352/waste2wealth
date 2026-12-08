@@ -56,10 +56,10 @@ export function PostCard({
       }
     };
     refresh();
-    const interval = setInterval(refresh, 10_000);
+    // Deliberately no recurring poll: the feed renders many cards, and per-card
+    // polling multiplied requests past the host's 100-requests/minute/IP limit.
     return () => {
       active = false;
-      clearInterval(interval);
     };
   }, [post?.id]);
 

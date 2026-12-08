@@ -58,7 +58,7 @@ export const CommentDialog = ({
 
   // Poll for new comments (replaces Supabase realtime)
   useEffect(() => {
-    const interval = setInterval(fetchComments, 5_000);
+    const interval = setInterval(() => { if (!document.hidden) void fetchComments(); }, 30_000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [postId]);
