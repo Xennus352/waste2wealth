@@ -170,3 +170,4 @@ Application switches for registration, community posting, and marketplace checko
 Marketplace controls use the ordinary Buy action. Real accounts can check out the seeded preview catalog; generated preview balances still cannot purchase real-member listings or transfer to real members. Reference imagery and generated provenance remain documented in the preview notice and image credits.
 
 The catalog refresh now gives all 50 seeded listings distinct titles, descriptions, and image files. Seed and refresh commands apply this final diversity migration automatically; `npm run diversify:community` reapplies just that step with a private backup and without changing stock, owners, orders, or balances. `npm run test:crud` covers the admin lifecycle and balancing behaviors.
+# Waste2Wealth-Product
