@@ -980,6 +980,14 @@ html[lang="my"] .buy-intro p, html[lang="my"] .buy-free-copy, html[lang="my"] .b
 .buy-payment-method button { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--eco-primary); font-size: 12px; font-weight: 600; }
 .buy-payment-method button:hover { border-color: var(--eco-primary); }
 .buy-payment-missing { padding: 14px 16px; border-radius: 10px; background: var(--surface-alt); color: var(--muted-ink); font-size: 13px; line-height: 1.65; }
+.buy-load-error { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid #f0c36d; border-radius: 11px; background: #fff8e6; }
+.buy-load-error > div { display: grid; gap: 3px; }
+.buy-load-error strong { color: #7a4b00; font-size: 13.5px; }
+.buy-load-error p { margin: 0; color: #8a6414; font-size: 12.5px; line-height: 1.6; }
+.buy-load-error .app-button { flex: 0 0 auto; min-height: 38px; }
+.dark .buy-load-error { border-color: #6b4c12; background: #2a210f; }
+.dark .buy-load-error strong { color: #fbbf24; }
+.dark .buy-load-error p { color: #e3c47a; }
 .buy-upload { display: flex; align-items: center; gap: 13px; min-height: 76px; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: 11px; background: var(--page); cursor: pointer; transition: border-color 150ms, background 150ms; }
 .buy-upload:hover, .buy-upload:focus-within { border-color: var(--eco-primary); background: var(--eco-soft); }
 .buy-upload > input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }

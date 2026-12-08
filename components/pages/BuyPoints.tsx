@@ -60,6 +60,7 @@ export default function BuyPoints() {
   const { t, language } = usePreferences();
   const [data, setData] = useState<LinkData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pointsText, setPointsText] = useState("500");
   const [receipt, setReceipt] = useState<File | null>(null);
@@ -68,28 +69,42 @@ export default function BuyPoints() {
 
   const refresh = useCallback(async (method: "GET" | "POST" = "GET") => {
     const res = await fetch("/api/telegram/link", { method, cache: "no-store" });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json?.error || "Could not load payment details.");
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json) {
+      throw new Error(
+        res.status === 429
+          ? "The app is busy right now. Please try again in a moment."
+          : json?.error || "Could not load payment details.",
+      );
+    }
     setData(json);
+    setLoadError(null);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    let lastError: Error | null = null;
+    // A single failed call used to hide the rate, the payment numbers and the
+    // submit button. Retry quietly before telling the member it is broken.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
-        const res = await fetch("/api/telegram/link", { method: "POST", cache: "no-store" });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json?.error || "Could not load payment details.");
-        if (!cancelled) setData(json);
+        await refresh(attempt === 0 ? "POST" : "GET");
+        setLoading(false);
+        return;
       } catch (error) {
-        if (!cancelled) toast.error((error as Error).message);
-      } finally {
-        if (!cancelled) setLoading(false);
+        lastError = error as Error;
+        if (attempt < 2) {
+          await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 1_200 : 3_500));
+        }
       }
-    };
+    }
+    setLoadError(lastError?.message || "Could not load payment details.");
+    setLoading(false);
+  }, [refresh]);
+
+  useEffect(() => {
     void load();
-    return () => { cancelled = true; };
-  }, []);
+  }, [load]);
 
   useEffect(() => {
     if (!data?.recent.some((row) => row.status === "pending")) return;
@@ -168,6 +183,18 @@ export default function BuyPoints() {
         )}
       </div>
 
+      {!data && loadError && (
+        <div className="buy-load-error" role="alert">
+          <div>
+            <strong>{t("Payment details did not load.")}</strong>
+            <p>{t("This is usually a temporary connection problem. Your points and account are safe.")}</p>
+          </div>
+          <button type="button" className="app-button" onClick={() => void load()} disabled={loading}>
+            {loading ? t("Retrying…") : t("Try again")}
+          </button>
+        </div>
+      )}
+
       <form className="buy-form" onSubmit={submitReceipt}>
         <div className="buy-form-section">
           <div className="buy-section-heading">
@@ -215,7 +242,13 @@ export default function BuyPoints() {
               ))}
             </div>
           ) : (
-            <div className="buy-payment-missing">{t("Payment numbers are not set yet. Please contact the admin in Telegram.")}</div>
+            <div className="buy-payment-missing">
+              {loading
+                ? t("Loading payment details…")
+                : data
+                  ? t("Payment numbers are not set yet. Please contact the admin in Telegram.")
+                  : t("Payment numbers did not load. Tap Try again.")}
+            </div>
           )}
         </div>
 
