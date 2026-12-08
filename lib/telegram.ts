@@ -96,8 +96,15 @@ export async function sendPhotoBuffer(
   return data.result as { message_id: number };
 }
 
-export function answerCallback(id: string, text: string) {
-  return tg("answerCallbackQuery", { callback_query_id: id, text, show_alert: false });
+export async function answerCallback(id: string, text: string) {
+  // Telegram rejects callback IDs that have expired or were already answered.
+  // That must not abort the rest of the update (the payment is often credited
+  // by the time we answer), so a failed acknowledgement is only best-effort.
+  try {
+    await tg("answerCallbackQuery", { callback_query_id: id, text, show_alert: false });
+  } catch {
+    // Ignore: stale callback IDs are normal when an admin taps an old message.
+  }
 }
 
 export function editMessageCaption(chatId: number | string, messageId: number, caption: string) {
