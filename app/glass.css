@@ -2750,6 +2750,261 @@ body:has(.ops-dashboard) {
   line-height: 1.6;
 }
 
+/* ------------------------------------------------------------
+   Quote Glass — Burmese Inspiration
+   ------------------------------------------------------------ */
+.quote-glass {
+  position: relative;
+  isolation: isolate;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 56px) clamp(24px, 4vw, 48px);
+  border-radius: 32px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.38)) padding-box,
+    var(--glass-stroke) border-box;
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow:
+    var(--glass-shadow),
+    var(--glass-inset),
+    0 0 0 1px rgba(255, 255, 255, 0.1) inset;
+  overflow: hidden;
+}
+
+.dark .quote-glass {
+  background:
+    linear-gradient(145deg, rgba(26, 56, 43, 0.78), rgba(10, 28, 20, 0.62)) padding-box,
+    var(--glass-stroke) border-box;
+  box-shadow:
+    var(--glass-shadow),
+    var(--glass-inset),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+}
+
+.quote-glass::before {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background:
+    radial-gradient(ellipse at 20% 30%, rgba(52, 211, 153, 0.15), transparent 50%),
+    radial-gradient(ellipse at 80% 70%, rgba(163, 230, 53, 0.1), transparent 50%),
+    radial-gradient(ellipse at 50% 50%, rgba(94, 234, 212, 0.08), transparent 60%);
+  filter: blur(60px);
+  animation: quote-aurora 20s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: -1;
+}
+
+@keyframes quote-aurora {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.6; }
+  50% { transform: scale(1.15) rotate(3deg); opacity: 1; }
+}
+
+.quote-content {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+
+.quote-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(163, 230, 53, 0.1));
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  margin-bottom: 16px;
+  animation: quote-mark-float 4s ease-in-out infinite;
+}
+
+.quote-mark.quote-mark-end {
+  margin-top: 16px;
+  margin-bottom: 0;
+  animation-delay: -2s;
+}
+
+@keyframes quote-mark-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+
+.quote-icon {
+  font-family: Georgia, serif;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.quote-text {
+  font-family: "Noto Sans Myanmar", "Pyidaungsu", system-ui, sans-serif;
+  font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink);
+  margin: 0;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
+}
+
+.dark .quote-text {
+  color: #f0fff5;
+}
+
+.quote-meaning {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(163, 230, 53, 0.08));
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  backdrop-filter: blur(12px);
+  font-size: 13px;
+}
+
+.meaning-label {
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+
+.meaning-text {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.dark .meaning-text {
+  color: rgba(226, 255, 238, 0.7);
+}
+
+.quote-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.divider-line {
+  flex: 1;
+  max-width: 100px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.5), transparent);
+}
+
+.divider-icon {
+  color: var(--accent);
+  opacity: 0.7;
+  animation: divider-spin 12s linear infinite;
+}
+
+@keyframes divider-spin {
+  to { transform: rotate(360deg); }
+}
+
+.quote-tagline {
+  font-size: clamp(1rem, 1.8vw, 1.125rem);
+  font-weight: 500;
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+.quote-tagline em {
+  font-style: normal;
+  background: linear-gradient(100deg, var(--accent-light), var(--accent) 50%, var(--accent-dark));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: quote-shimmer 6s ease-in-out infinite;
+}
+
+@keyframes quote-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Floating particles */
+.quote-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.quote-particle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-light), transparent 70%);
+  opacity: 0;
+  animation: particle-float 8s ease-in-out infinite;
+}
+
+.quote-particle:nth-child(1) { top: 10%; left: 8%; animation-delay: 0s; }
+.quote-particle:nth-child(2) { top: 15%; right: 10%; animation-delay: -1s; }
+.quote-particle:nth-child(3) { top: 40%; left: 5%; animation-delay: -2s; }
+.quote-particle:nth-child(4) { top: 60%; right: 8%; animation-delay: -3s; }
+.quote-particle:nth-child(5) { bottom: 15%; left: 12%; animation-delay: -4s; }
+.quote-particle:nth-child(6) { bottom: 20%; right: 15%; animation-delay: -5s; }
+.quote-particle:nth-child(7) { top: 30%; left: 50%; animation-delay: -6s; }
+.quote-particle:nth-child(8) { bottom: 30%; right: 50%; animation-delay: -7s; }
+
+@keyframes particle-float {
+  0%, 100% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+  20% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.3;
+    transform: translateY(-40px) scale(1);
+  }
+  80% {
+    opacity: 0.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-glass::before,
+  .quote-mark,
+  .quote-mark.quote-mark-end,
+  .divider-icon,
+  .quote-tagline em,
+  .quote-particle {
+    animation: none !important;
+  }
+  .quote-particle {
+    opacity: 0.3;
+  }
+}
+
+@media (max-width: 639px) {
+  .quote-glass {
+    border-radius: 24px;
+    padding: 24px 20px;
+  }
+  .quote-text {
+    font-size: 1.35rem;
+  }
+  .quote-meaning {
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 16px;
+  }
+}
+
 .landing-cta {
   position: relative;
   overflow: hidden;

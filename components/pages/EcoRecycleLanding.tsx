@@ -370,6 +370,41 @@ export default function EcoRecycleLanding() {
         </div>
       </section>
 
+      {/* ================= BURMESE QUOTE - LIQUID GLASS ================= */}
+      <section className="landing-section" aria-label={t("Inspiration")}>
+        <div className="quote-glass">
+          <div className="quote-content">
+            <div className="quote-mark" aria-hidden="true">
+              <span className="quote-icon">„</span>
+            </div>
+            <blockquote className="quote-text">
+              ပြန်လည်အသုံးချခြင်းဖြင့် ပိုမိုကောင်းမွန်သောအနာဂတ်ကို တည်ဆောက်ကြစို့
+            </blockquote>
+            <div className="quote-mark quote-mark-end" aria-hidden="true">
+              <span className="quote-icon">“</span>
+            </div>
+            <div className="quote-meaning">
+              <span className="meaning-label">{t("Meaning")}:</span>
+              <span className="meaning-text">{"Build a better future through recycling"}</span>
+            </div>
+            <div className="quote-divider" aria-hidden="true">
+              <span className="divider-line" />
+              <Leaf size={14} className="divider-icon" />
+              <span className="divider-line" />
+            </div>
+            <p className="quote-tagline">
+              {t("Turn waste into")} <em>{t("wealth")}</em>.
+            </p>
+          </div>
+          {/* Floating particles */}
+          <div className="quote-particles" aria-hidden="true">
+            {[...Array(8)].map((_, i) => (
+              <span key={i} className="quote-particle" style={{ animationDelay: `${-i}s` }} />
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ================= MATERIAL MARQUEE ================= */}
       <div className="hero-marquee" aria-hidden="true">
         <div className="marquee-track">
