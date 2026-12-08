@@ -39,24 +39,32 @@ export default function EcoRecycleLanding() {
 
     const ctx = gsap.context(() => {
       // Hero staggered entrance
-      gsap.from(".gsap-hero-item", {
-        opacity: 0,
-        y: 24,
-        duration: 0.7,
-        stagger: 0.08,
-        ease: "power3.out",
-        clearProps: "transform",
-      });
+      gsap.fromTo(
+        ".gsap-hero-item",
+        { opacity: 0, y: 24 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.7,
+          stagger: 0.08,
+          ease: "power3.out",
+          clearProps: "transform",
+        },
+      );
 
-      gsap.from(".gsap-hero-visual", {
-        opacity: 0,
-        y: 28,
-        scale: 0.97,
-        duration: 0.85,
-        delay: 0.15,
-        ease: "power3.out",
-        clearProps: "transform",
-      });
+      gsap.fromTo(
+        ".gsap-hero-visual",
+        { opacity: 0, y: 28, scale: 0.97 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.85,
+          delay: 0.15,
+          ease: "power3.out",
+          clearProps: "transform",
+        },
+      );
 
       // Gentle continuous float on hero badges
       gsap.to(".gsap-float-slow", {
@@ -77,90 +85,114 @@ export default function EcoRecycleLanding() {
       });
 
       // Stats bar scroll reveal
-      gsap.from(".gsap-stat", {
-        opacity: 0,
-        y: 18,
-        duration: 0.55,
-        stagger: 0.08,
-        ease: "power2.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".gsap-stats-section",
-          start: "top 88%",
-          once: true,
+      gsap.fromTo(
+        ".gsap-stat",
+        { opacity: 0, y: 18 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.55,
+          stagger: 0.08,
+          ease: "power2.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".gsap-stats-section",
+            start: "top 88%",
+            once: true,
+          },
         },
-      });
+      );
 
       // How it works heading + cards
-      gsap.from(".gsap-how-heading", {
-        opacity: 0,
-        y: 22,
-        duration: 0.6,
-        ease: "power3.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".gsap-how-heading",
-          start: "top 88%",
-          once: true,
+      gsap.fromTo(
+        ".gsap-how-heading",
+        { opacity: 0, y: 22 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.6,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".gsap-how-heading",
+            start: "top 88%",
+            once: true,
+          },
         },
-      });
+      );
 
-      gsap.from(".gsap-feature-card", {
-        opacity: 0,
-        y: 26,
-        duration: 0.65,
-        stagger: 0.1,
-        ease: "power3.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".gsap-feature-grid",
-          start: "top 86%",
-          once: true,
+      gsap.fromTo(
+        ".gsap-feature-card",
+        { opacity: 0, y: 26 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.65,
+          stagger: 0.1,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".gsap-feature-grid",
+            start: "top 86%",
+            once: true,
+          },
         },
-      });
+      );
 
       // Impact section
-      gsap.from(".gsap-impact-visual", {
-        opacity: 0,
-        x: -28,
-        duration: 0.7,
-        ease: "power3.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".gsap-impact-section",
-          start: "top 85%",
-          once: true,
+      gsap.fromTo(
+        ".gsap-impact-visual",
+        { opacity: 0, x: -28 },
+        {
+          opacity: 1,
+          x: 0,
+          duration: 0.7,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".gsap-impact-section",
+            start: "top 85%",
+            once: true,
+          },
         },
-      });
+      );
 
-      gsap.from(".gsap-impact-content", {
-        opacity: 0,
-        x: 28,
-        duration: 0.7,
-        delay: 0.08,
-        ease: "power3.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".gsap-impact-section",
-          start: "top 85%",
-          once: true,
+      gsap.fromTo(
+        ".gsap-impact-content",
+        { opacity: 0, x: 28 },
+        {
+          opacity: 1,
+          x: 0,
+          duration: 0.7,
+          delay: 0.08,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".gsap-impact-section",
+            start: "top 85%",
+            once: true,
+          },
         },
-      });
+      );
 
       // CTA banner
-      gsap.from(".gsap-cta-card", {
-        opacity: 0,
-        y: 24,
-        scale: 0.98,
-        duration: 0.7,
-        ease: "power3.out",
-        clearProps: "transform",
-        scrollTrigger: {
-          trigger: ".gsap-cta-card",
-          start: "top 88%",
-          once: true,
+      gsap.fromTo(
+        ".gsap-cta-card",
+        { opacity: 0, y: 24, scale: 0.98 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.7,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: ".gsap-cta-card",
+            start: "top 88%",
+            once: true,
+          },
         },
-      });
+      );
     }, rootRef);
 
     return () => ctx.revert();
@@ -382,7 +414,7 @@ export default function EcoRecycleLanding() {
           {features.map((feature, i) => (
             <article
               key={feature.title}
-              className="gsap-feature-card group relative overflow-hidden rounded-[20px] border border-line bg-surface p-6 shadow-sm transition hover:-translate-y-1 hover:border-brand-300 hover:shadow-lg sm:p-7"
+              className="gsap-feature-card group relative overflow-hidden rounded-[20px] border border-line bg-surface p-6 shadow-sm hover:-translate-y-1 hover:border-brand-300 hover:shadow-lg sm:p-7"
             >
               <span
                 className="pointer-events-none absolute right-5 top-4 text-5xl font-bold text-accent/15 transition-colors group-hover:text-accent/25"

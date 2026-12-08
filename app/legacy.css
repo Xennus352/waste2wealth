@@ -1059,3 +1059,10 @@ html[lang="my"] .buy-section-heading p, html[lang="my"] .buy-submit-note, html[l
   .shelf-heading > div:first-child { flex-direction: column; align-items: flex-start; gap: 2px; }
   .shelf-nav { width: 36px; height: 36px; }
 }
+
+/* Never transition opacity here: GSAP reveals these cards from opacity 0 and a
+   CSS opacity transition makes the tween read 0 as its end value, leaving the
+   whole row invisible. */
+.gsap-feature-card {
+  transition: transform 180ms ease, translate 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
