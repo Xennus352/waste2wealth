@@ -1,13 +1,9 @@
-FROM node:24-bookworm-slim AS dependencies
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
-
 FROM node:24-bookworm-slim AS builder
 WORKDIR /app
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
-COPY --from=dependencies /app/node_modules ./node_modules
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
 RUN npm run build
 
