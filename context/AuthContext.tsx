@@ -31,6 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const fetchUser = async () => {
       try {
         const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!active) return;
+        // A 429 from the host's edge limit (or any transient error) must not sign
+        // the member out — /api/auth/me answers 200 with user:null when signed out.
+        if (!res.ok) return;
         const data = await res.json();
         if (!active) return;
         if (data.user) {
@@ -46,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
         }
       } catch {
-        if (active) setUser(null);
+        // Offline or malformed response: keep the existing session.
       } finally {
         if (active) setLoading(false);
       }
