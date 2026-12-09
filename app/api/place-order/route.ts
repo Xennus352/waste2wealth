@@ -112,9 +112,21 @@ export async function POST(req: NextRequest) {
       await notifications.insertOne({
         _id: newId(),
         id: newId(),
+        is_demo: !!user.is_demo,
         user_id: product.ownerId,
         title: "New Order 📦",
         message: `Buyer: ${buyerInfo.name}\nQuantity: ${quantity}\nTotal: ${totalPrice}`,
+        read: false,
+        created_at: now,
+      }, { session });
+
+      await notifications.insertOne({
+        _id: newId(),
+        id: newId(),
+        is_demo: !!user.is_demo,
+        user_id: user.id,
+        title: "Order placed ✅",
+        message: `Your order for ${quantity} item${quantity === 1 ? "" : "s"} was placed. ${totalPrice} points were reserved.`,
         read: false,
         created_at: now,
       }, { session });

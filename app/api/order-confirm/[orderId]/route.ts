@@ -64,16 +64,28 @@ export async function POST(
           status: "completed",
           created_at: now,
         }, { session });
-        await notifications.insertOne({
-          _id: newId(),
-          id: newId(),
-          is_demo: !!order.is_demo,
-          user_id: buyerId,
-          title: "Order confirmed ✅",
-          message: `Your order has been confirmed by ${user.full_name}.`,
-          read: false,
-          created_at: now,
-        }, { session });
+        await notifications.insertMany([
+          {
+            _id: newId(),
+            id: newId(),
+            is_demo: !!order.is_demo,
+            user_id: buyerId,
+            title: "Order confirmed ✅",
+            message: `Your order has been confirmed by ${user.full_name}.`,
+            read: false,
+            created_at: now,
+          },
+          {
+            _id: newId(),
+            id: newId(),
+            is_demo: !!order.is_demo,
+            user_id: order.seller_id,
+            title: "Payment received 💰",
+            message: `An order was confirmed. ${total} points were added to your balance.`,
+            read: false,
+            created_at: now,
+          },
+        ], { session });
       } else {
         await profiles.updateOne({ _id: buyerId }, { $inc: { points: total } }, { session });
         await transactions.insertOne({

@@ -12,7 +12,8 @@ export async function POST(req: NextRequest) {
     if (!postId || !text) throw new ApiError("postId and text are required.", 400);
 
     const posts = await getCollection("posts");
-    if (!(await posts.findOne({ _id: postId }))) {
+    const post = await posts.findOne({ _id: postId });
+    if (!post) {
       throw new ApiError("Post not found.", 404);
     }
 
@@ -27,6 +28,21 @@ export async function POST(req: NextRequest) {
       created_at: now,
     };
     await (await getCollection("comments")).insertOne(comment);
+
+    // Automatically notify the post owner about a new comment.
+    const postOwnerId = typeof post.user_id === "string" ? post.user_id : "";
+    if (postOwnerId && postOwnerId !== user.id) {
+      await (await getCollection("notifications")).insertOne({
+        _id: newId(),
+        id: newId(),
+        is_demo: !!post.is_demo,
+        user_id: postOwnerId,
+        title: "New comment 💬",
+        message: `${user.full_name || "A member"} commented on your post: ${text.slice(0, 120)}`,
+        read: false,
+        created_at: now,
+      });
+    }
 
     // Check for engagement rewards
     await checkAndAwardEngagementRewards(postId, user.id, "comment");

@@ -60,6 +60,29 @@ export async function transferPoints({ receiverId, amount }: TransferPayload) {
         },
       ], { session });
 
+      await (await getCollection("notifications")).insertMany([
+        {
+          _id: newId(),
+          id: newId(),
+          is_demo: !!user.is_demo,
+          user_id: receiverId,
+          title: "Points received",
+          message: `${user.full_name || "A member"} sent you ${amount.toLocaleString()} points.`,
+          read: false,
+          created_at: now,
+        },
+        {
+          _id: newId(),
+          id: newId(),
+          is_demo: !!user.is_demo,
+          user_id: user.id,
+          title: "Points sent",
+          message: `You sent ${amount.toLocaleString()} points.`,
+          read: false,
+          created_at: now,
+        },
+      ], { session });
+
       return { success: true, message: "Transfer complete." };
     });
   } catch (error) {

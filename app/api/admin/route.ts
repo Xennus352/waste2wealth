@@ -1,11 +1,11 @@
 import { adminCrud } from "@/lib/admin-crud";
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import type { ObjectId } from "mongodb";
 import { ApiError, handleApiError } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin";
 import { getCollection, getDb, newId, withTransaction } from "@/lib/mongodb";
 import { escapeSearch, pagination } from "@/lib/pagination";
-import { ObjectId } from "mongodb";
 
 const resources = { users: "users", products: "products", posts: "posts", orders: "orders", transactions: "transactions", comments: "comments", notifications: "notifications", settings: "settings", audit: "admin_audit" } as const;
 type Resource = keyof typeof resources;
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     const { paged, page, pageSize, limit, offset } = pagination(params);
     const search = escapeSearch(params.get("q") || "");
     const id = params.get("id");
-    const filter = { ...(params.get("archived") === "1" ? {} : { deleted_at: { $exists: false } }), ...(id ? { _id: new ObjectId(id) } : {}), ...(params.get("demo") === "1" ? { is_demo: true } : {}), ...(search ? { $or: ["full_name", "email", "title", "description", "buyerName", "reason", "user_id", "content", "message", "key"].map(field => ({ [field]: { $regex: search, $options: "i" } })) } : {}) };
+    const filter = { ...(params.get("archived") === "1" ? {} : { deleted_at: { $exists: false } }), ...(id ? { _id: id as unknown as ObjectId } : {}), ...(params.get("demo") === "1" ? { is_demo: true } : {}), ...(search ? { $or: ["full_name", "email", "title", "description", "buyerName", "reason", "user_id", "content", "message", "key"].map(field => ({ [field]: { $regex: search, $options: "i" } })) } : {}) };
     const state = params.get("state") || "all";
     const stateFilter = state === "suspended" && resource === "users" ? { suspended: true } : state === "active" && resource === "users" ? { suspended: { $ne: true } } : state === "hidden" && ["products", "posts"].includes(resource) ? { hidden: true } : state === "active" && ["products", "posts"].includes(resource) ? { hidden: { $ne: true } } : ["pending", "confirmed", "canceled"].includes(state) && resource === "orders" ? { status: state } : {};
     Object.assign(filter, stateFilter, params.get("source") === "real" ? { is_demo: { $ne: true } } : {});
@@ -111,6 +111,7 @@ export async function POST(req: NextRequest) {
         if (!changed) throw new ApiError("Member not found or insufficient points.", 400);
         const now = new Date().toISOString();
         await (await getCollection("transactions")).insertOne({ _id: newId(), user_id: id, is_demo: !!changed.is_demo, type: amount > 0 ? "admin_credit" : "admin_debit", amount: Math.abs(amount), status: "completed", reason, admin_id: actor.id, created_at: now }, { session });
+        await (await getCollection("notifications")).insertOne({ _id: newId(), id: newId(), is_demo: !!changed.is_demo, user_id: id, title: "Points adjusted", message: `${amount > 0 ? "+" : "−"}${Math.abs(amount).toLocaleString()} points · ${reason}`, read: false, created_at: now }, { session });
         await audit.insertOne({ _id: auditId, actor_id: actor.id, action: "adjust-points", resource: "users", target_id: id, amount, reason, fingerprint, created_at: now }, { session });
         return NextResponse.json({ success: true });
       });

@@ -20,8 +20,23 @@ export async function POST(req: NextRequest) {
       _id: id, id, post_id: postId, user_id: user.id, created_at: new Date().toISOString(),
     } }, { upsert: true });
     
+    // Automatically notify the post owner on a new share.
+    const postOwnerId = typeof post.user_id === "string" ? post.user_id : "";
+    if (result.upsertedCount > 0 && postOwnerId && postOwnerId !== user.id) {
+      await (await getCollection("notifications")).insertOne({
+        _id: newId(),
+        id: newId(),
+        is_demo: !!post.is_demo,
+        user_id: postOwnerId,
+        title: "Post shared 🔁",
+        message: `${user.full_name || "A member"} shared your post.`,
+        read: false,
+        created_at: new Date().toISOString(),
+      });
+    }
+
     // Check for engagement rewards (only if it was a new share)
-    if (result.upsertedCount > 0 || result.modifiedCount === 0) {
+    if (result.upsertedCount > 0) {
       await checkAndAwardEngagementRewards(postId, user.id, "share");
     }
 
