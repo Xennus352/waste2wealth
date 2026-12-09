@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import PostClient from "./PostClient";
 import { getCollection } from "@/lib/mongodb";
+import { sanitizeRichText } from "@/lib/sanitize";
+import { htmlToSingleLine, normalizeRichTextHtml } from "@/lib/html";
 
 export const revalidate = 0;
 
@@ -16,10 +18,37 @@ type PostDoc = {
   user_id: string;
 };
 
-async function getPost(id: string): Promise<PostDoc | null> {
+type ProfileDoc = {
+  _id: string;
+  display_name?: string;
+  full_name?: string;
+  avatar_url?: string;
+};
+
+async function getPostDoc(id: string): Promise<PostDoc | null> {
   const posts = await getCollection<PostDoc>("posts");
-  const post = await posts.findOne({ _id: id, hidden: { $ne: true }, deleted_at: { $exists: false } });
+  const post = await posts.findOne({
+    _id: id,
+    hidden: { $ne: true },
+    deleted_at: { $exists: false },
+  });
   return post ? { ...post, id: post._id } : null;
+}
+
+async function getPostView(id: string) {
+  const post = await getPostDoc(id);
+  if (!post) return null;
+
+  const profiles = await getCollection<ProfileDoc>("profiles");
+  const profile = await profiles.findOne({ _id: post.user_id });
+  return {
+    ...post,
+    description: sanitizeRichText(
+      normalizeRichTextHtml(typeof post.description === "string" ? post.description : "")
+    ),
+    authorName: profile?.display_name || profile?.full_name || "",
+    authorAvatar: profile?.avatar_url || null,
+  };
 }
 
 function baseUrl(): string {
@@ -28,31 +57,41 @@ function baseUrl(): string {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const post = await getPost(id);
+  const post = await getPostDoc(id);
   if (!post) return { title: "Post not found" };
 
   const images = Array.isArray(post.image_url) ? post.image_url : [];
   const ogImage = images[0]?.startsWith("/")
     ? `${baseUrl()}${images[0]}`
     : images[0] || `${baseUrl()}/og-fallback.webp`;
-  const title = post.description?.slice(0, 100) || "Waste2Wealth post";
+  const plainText = htmlToSingleLine(post.description || "", 200);
+  const title = plainText.slice(0, 100) || "Waste2Wealth post";
+  const description = plainText.slice(0, 200);
 
   return {
     title,
+    description,
     openGraph: {
       title,
+      description,
       url: `${baseUrl()}/post/${id}`,
       siteName: "Waste2Wealth",
       images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
       type: "article",
     },
-    twitter: { card: "summary_large_image", title, images: [ogImage] },
+    twitter: { card: "summary_large_image", title, description, images: [ogImage] },
   };
 }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const post = await getPost(id);
+  const post = await getPostView(id);
   if (!post) notFound();
-  return <PostClient post={post} />;
+  return (
+    <PostClient
+      post={post}
+      authorName={post.authorName}
+      authorAvatar={post.authorAvatar}
+    />
+  );
 }

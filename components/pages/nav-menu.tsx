@@ -17,6 +17,7 @@ export const NavMenu = (props: ComponentProps<typeof NavigationMenu>) => {
     { href: "/", label: "Home" },
     { href: "/market", label: "Market Place" },
     { href: "/exchange-points", label: "Exchange Points" },
+    { href: "/games", label: "Games" },
   ];
   return (
     <NavigationMenu {...props}>

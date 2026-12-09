@@ -20,9 +20,8 @@ import {
 } from "react-share";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
-import { DialogOverlay } from "@radix-ui/react-dialog";
 
-export default function ShareButton({ post }: any) {
+export default function ShareButton({ post }: { post: { id?: string } }) {
   const [open, setOpen] = useState(false);
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
   const shareUrl = `${baseUrl}/post/${post?.id}`;
@@ -34,13 +33,9 @@ export default function ShareButton({ post }: any) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          className="text-eco-text-dark hover:bg-eco-primary-soft flex items-center"
-          onClick={() => setOpen(true)}
-        >
-          <Share2 className="h-5 w-5 mr-2" /> Share
-        </Button>
+        <button type="button" className="share-trigger">
+          <Share2 className="h-5 w-5" aria-hidden="true" /> Share
+        </button>
       </DialogTrigger>
 
       <DialogContent className="!p-0 [&>button]:hidden">

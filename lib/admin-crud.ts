@@ -3,6 +3,8 @@ import { ApiError } from "./api";
 import { getCollection, newId, withTransaction } from "./mongodb";
 import { hashPassword, type AuthUser } from "./auth";
 import { saveImage, deleteImage } from "./storage";
+import { sanitizeRichText } from "./sanitize";
+import { htmlToText, normalizeRichTextHtml } from "./html";
 import { POST as placeOrder } from "@/app/api/place-order/route";
 import { POST as changeOrder } from "@/app/api/order-confirm/[orderId]/route";
 
@@ -76,7 +78,13 @@ export async function adminCrud(req: NextRequest, actor: AuthUser, body: Data) {
           updates.password_hash = await hashPassword(password); updates.role ||= "user";
         }
       } else if (resource === "products" || resource === "posts") {
-        updates.description = string(data, "description", true, 10000);
+        updates.description = string(data, "description", true, 20_000);
+        if (resource === "posts") {
+          updates.description = sanitizeRichText(
+            normalizeRichTextHtml(String(updates.description))
+          );
+          if (!htmlToText(String(updates.description))) throw new ApiError("Invalid description", 400);
+        }
         const ownerField = resource === "products" ? "ownerId" : "user_id";
         const ownerId = String(data[ownerField] || current?.[ownerField] || actor.id);
         const owner = await member(ownerId, !!current);
@@ -91,8 +99,8 @@ export async function adminCrud(req: NextRequest, actor: AuthUser, body: Data) {
         }
         if (resource === "products") updates.photo = uploaded || imageUrl(data.photo || current?.photo);
         else {
-          const images = uploaded ? [uploaded] : data.image_url || current?.image_url;
-          if (!Array.isArray(images) || images.length < 1 || images.length > 10) throw new ApiError("A related photo is required", 400);
+          const images = uploaded ? [uploaded] : data.image_url ?? current?.image_url ?? [];
+          if (!Array.isArray(images) || images.length > 10) throw new ApiError("Add up to 10 related photos", 400);
           updates.image_url = images.map(imageUrl);
         }
       } else if (resource === "comments") {
@@ -113,7 +121,7 @@ export async function adminCrud(req: NextRequest, actor: AuthUser, body: Data) {
         if (data.amount !== undefined || data.user_id !== undefined || data.type !== undefined) throw new ApiError("Recorded amounts cannot be rewritten. Reverse or adjust points instead.", 409);
       } else if (resource === "settings") {
         const key = String(data.key || current?.key || "");
-        if (!["registration_enabled", "community_enabled", "marketplace_enabled"].includes(key) || typeof data.value !== "boolean") throw new ApiError("Invalid app setting", 400);
+        if (!["registration_enabled", "community_enabled", "marketplace_enabled", "quiz_eco-quiz_enabled", "quiz_waste-sorter_enabled", "quiz_recycle-match_enabled"].includes(key) || typeof data.value !== "boolean") throw new ApiError("Invalid app setting", 400);
         updates.key = key; updates.value = data.value;
       }
     }

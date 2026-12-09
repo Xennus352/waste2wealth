@@ -1,34 +1,36 @@
 "use client";
 
-import { useRef, useState, useEffect, useCallback } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bold,
-  Italic,
-  Underline,
-  Strikethrough,
-  Code,
-  Type,
-  List,
-  ListOrdered,
-  Quote,
-  AlignLeft,
   AlignCenter,
+  AlignLeft,
   AlignRight,
-  Link,
-  Image,
-  Undo,
-  Redo,
-  Highlighter,
-  Palette,
-  Superscript,
-  Subscript,
+  Bold,
+  Code,
+  Eraser,
   Heading1,
   Heading2,
   Heading3,
-  X,
+  Highlighter,
+  Image as ImageIcon,
+  Italic,
+  Link as LinkIcon,
+  List,
+  ListOrdered,
+  Palette,
+  Quote,
+  Redo,
+  Strikethrough,
+  Subscript,
+  Superscript,
+  Type,
+  Underline,
+  Undo,
 } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { cn } from "@/lib/utils";
+import { htmlToText } from "@/lib/html";
 
 interface RichTextEditorProps {
   value: string;
@@ -40,578 +42,792 @@ interface RichTextEditorProps {
   readOnly?: boolean;
 }
 
-const FORMAT_COMMANDS = {
-  bold: "bold",
-  italic: "italic",
-  underline: "underline",
-  strikethrough: "strikeThrough",
-  code: "formatBlock",
-  heading1: "formatBlock",
-  heading2: "formatBlock",
-  heading3: "formatBlock",
-  blockquote: "formatBlock",
-  insertUnorderedList: "insertUnorderedList",
-  insertOrderedList: "insertOrderedList",
-  justifyLeft: "justifyLeft",
-  justifyCenter: "justifyCenter",
-  justifyRight: "justifyRight",
-  undo: "undo",
-  redo: "redo",
-  removeFormat: "removeFormat",
-  superscript: "superscript",
-  subscript: "subscript",
-  createLink: "createLink",
-  insertImage: "insertImage",
-} as const;
+type ToolId =
+  | "undo"
+  | "redo"
+  | "h1"
+  | "h2"
+  | "h3"
+  | "paragraph"
+  | "bold"
+  | "italic"
+  | "underline"
+  | "strike"
+  | "codeBlock"
+  | "superscript"
+  | "subscript"
+  | "color"
+  | "highlight"
+  | "ul"
+  | "ol"
+  | "blockquote"
+  | "alignLeft"
+  | "alignCenter"
+  | "alignRight"
+  | "link"
+  | "image"
+  | "clear";
 
-const TOOLBAR_GROUPS = [
-  ["undo", "redo"],
-  ["heading1", "heading2", "heading3", "type"],
-  ["bold", "italic", "underline", "strikethrough", "code", "superscript", "subscript"],
-  ["textColor", "highlight"],
-  ["insertUnorderedList", "insertOrderedList", "blockquote"],
-  ["justifyLeft", "justifyCenter", "justifyRight"],
-  ["createLink", "insertImage"],
-  ["removeFormat"],
-] as const;
+type Tool = { id: ToolId; label: string; icon: ReactNode };
+type Popover = "color" | "highlight" | "link" | "image" | null;
 
-const COMMAND_LABELS: Record<string, string> = {
-  bold: "Bold",
-  italic: "Italic",
-  underline: "Underline",
-  strikethrough: "Strikethrough",
-  code: "Inline Code",
-  heading1: "Heading 1",
-  heading2: "Heading 2",
-  heading3: "Heading 3",
-  type: "Paragraph",
-  blockquote: "Quote",
-  insertUnorderedList: "Bullet List",
-  insertOrderedList: "Numbered List",
-  justifyLeft: "Align Left",
-  justifyCenter: "Align Center",
-  justifyRight: "Align Right",
-  createLink: "Insert Link",
-  insertImage: "Insert Image",
-  undo: "Undo",
-  redo: "Redo",
-  removeFormat: "Clear Format",
-  superscript: "Superscript",
-  subscript: "Subscript",
-};
+const TOOL_GROUPS: Tool[][] = [
+  [
+    { id: "undo", label: "Undo", icon: <Undo size={16} /> },
+    { id: "redo", label: "Redo", icon: <Redo size={16} /> },
+  ],
+  [
+    { id: "h1", label: "Heading 1", icon: <Heading1 size={16} /> },
+    { id: "h2", label: "Heading 2", icon: <Heading2 size={16} /> },
+    { id: "h3", label: "Heading 3", icon: <Heading3 size={16} /> },
+    { id: "paragraph", label: "Paragraph", icon: <Type size={16} /> },
+  ],
+  [
+    { id: "bold", label: "Bold", icon: <Bold size={16} /> },
+    { id: "italic", label: "Italic", icon: <Italic size={16} /> },
+    { id: "underline", label: "Underline", icon: <Underline size={16} /> },
+    { id: "strike", label: "Strikethrough", icon: <Strikethrough size={16} /> },
+    { id: "codeBlock", label: "Code block", icon: <Code size={16} /> },
+    { id: "superscript", label: "Superscript", icon: <Superscript size={16} /> },
+    { id: "subscript", label: "Subscript", icon: <Subscript size={16} /> },
+  ],
+  [
+    { id: "color", label: "Text color", icon: <Palette size={16} /> },
+    { id: "highlight", label: "Highlight", icon: <Highlighter size={16} /> },
+  ],
+  [
+    { id: "ul", label: "Bulleted list", icon: <List size={16} /> },
+    { id: "ol", label: "Numbered list", icon: <ListOrdered size={16} /> },
+    { id: "blockquote", label: "Quote", icon: <Quote size={16} /> },
+  ],
+  [
+    { id: "alignLeft", label: "Align left", icon: <AlignLeft size={16} /> },
+    { id: "alignCenter", label: "Align center", icon: <AlignCenter size={16} /> },
+    { id: "alignRight", label: "Align right", icon: <AlignRight size={16} /> },
+  ],
+  [
+    { id: "link", label: "Insert link", icon: <LinkIcon size={16} /> },
+    { id: "image", label: "Insert image", icon: <ImageIcon size={16} /> },
+  ],
+  [{ id: "clear", label: "Clear formatting", icon: <Eraser size={16} /> }],
+];
 
-const COMMAND_ICONS: Record<string, React.ReactNode> = {
-  bold: <Bold size={16} />,
-  italic: <Italic size={16} />,
-  underline: <Underline size={16} />,
-  strikethrough: <Strikethrough size={16} />,
-  code: <Code size={16} />,
-  heading1: <Heading1 size={16} />,
-  heading2: <Heading2 size={16} />,
-  heading3: <Heading3 size={16} />,
-  type: <Type size={16} />,
-  blockquote: <Quote size={16} />,
-  insertUnorderedList: <List size={16} />,
-  insertOrderedList: <ListOrdered size={16} />,
-  justifyLeft: <AlignLeft size={16} />,
-  justifyCenter: <AlignCenter size={16} />,
-  justifyRight: <AlignRight size={16} />,
-  createLink: <Link size={16} />,
-  insertImage: <Image size={16} />,
-  undo: <Undo size={16} />,
-  redo: <Redo size={16} />,
-  removeFormat: <X size={16} />,
-  superscript: <Superscript size={16} />,
-  subscript: <Subscript size={16} />,
-  textColor: <Palette size={16} />,
-  highlight: <Highlighter size={16} />,
-};
+const TEXT_COLORS = [
+  "#111827",
+  "#374151",
+  "#6b7280",
+  "#b91c1c",
+  "#ea580c",
+  "#b45309",
+  "#a16207",
+  "#15803d",
+  "#047857",
+  "#0f766e",
+  "#0369a1",
+  "#1d4ed8",
+  "#6d28d9",
+  "#a21caf",
+  "#be123c",
+];
+
+const HIGHLIGHT_COLORS = [
+  "#fef08a",
+  "#fde68a",
+  "#fed7aa",
+  "#fecaca",
+  "#fbcfe8",
+  "#e9d5ff",
+  "#c7d2fe",
+  "#bfdbfe",
+  "#bae6fd",
+  "#bbf7d0",
+  "#d9f99d",
+  "transparent",
+];
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function normalizeUrl(raw: string, allowMailto = false): string {
+  const value = raw.trim();
+  if (!value) return "";
+  if (value.startsWith("/")) return value;
+  if (allowMailto && /^mailto:/i.test(value)) return value;
+  if (/\s/.test(value)) return "";
+  const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    const host = url.hostname;
+    const hasDot = host.includes(".");
+    const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    if (!host || (!hasDot && !isIpv4 && host !== "localhost")) return "";
+    return candidate;
+  } catch {
+    return "";
+  }
+}
+
+function normalizeLink(raw: string): string {
+  return normalizeUrl(raw, true);
+}
+
+function normalizeImage(raw: string): string {
+  return normalizeUrl(raw);
+}
 
 export function RichTextEditor({
   value,
   onChange,
-  placeholder = "Start writing...",
+  placeholder,
   disabled = false,
   className,
-  maxLength = 10000,
+  maxLength,
   readOnly = false,
 }: RichTextEditorProps) {
   const { t } = usePreferences();
   const editorRef = useRef<HTMLDivElement>(null);
-  const [isFocused, setIsFocused] = useState(false);
-  const [showLinkInput, setShowLinkInput] = useState(false);
-  const [linkUrl, setLinkUrl] = useState("");
-  const [showImageInput, setShowImageInput] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
-  const [savedSelection, setSavedSelection] = useState<Range | null>(null);
-  const [charCount, setCharCount] = useState(0);
+  const lastValueRef = useRef<string | null>(null);
+  const savedRangeRef = useRef<Range | null>(null);
 
-  // Sync value to editor
-  useEffect(() => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    if (editor.innerHTML !== value) {
-      editor.innerHTML = value;
-    }
-  }, [value]);
+  const [activeCommands, setActiveCommands] = useState<Record<string, boolean>>({});
+  const [activeBlock, setActiveBlock] = useState("");
+  const [popover, setPopover] = useState<Popover>(null);
+  const [linkValue, setLinkValue] = useState("");
+  const [imageValue, setImageValue] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const [imageError, setImageError] = useState("");
+  const [isEmpty, setIsEmpty] = useState(() => !htmlToText(value || "").trim());
+  const [charCount, setCharCount] = useState(() => htmlToText(value || "").length);
+  const [limitHit, setLimitHit] = useState(false);
 
-  // Count characters (text only)
-  useEffect(() => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const text = editor.innerText || "";
-    setCharCount(text.length);
-  }, [value, isFocused]);
+  const limit = maxLength && maxLength > 0 ? maxLength : 0;
+  const countLabel = limit ? `${charCount}/${limit}` : "";
 
   const saveSelection = useCallback(() => {
+    const editor = editorRef.current;
     const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0) {
-      setSavedSelection(selection.getRangeAt(0));
+    if (!editor || !selection || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    if (editor.contains(range.commonAncestorContainer)) {
+      savedRangeRef.current = range.cloneRange();
     }
   }, []);
 
   const restoreSelection = useCallback(() => {
-    if (savedSelection) {
-      const selection = window.getSelection();
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(savedSelection);
-      }
-    }
-  }, [savedSelection]);
-
-  const execCommand = useCallback((command: string, value?: string) => {
     const editor = editorRef.current;
     if (!editor) return;
-
     editor.focus();
-    restoreSelection();
-
-    document.execCommand(command, false, value);
-    editor.focus();
-
-    // Trigger onChange
-    const newValue = editor.innerHTML;
-    onChange(newValue);
-  }, [onChange, restoreSelection]);
-
-  const handleInput = useCallback(() => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const newValue = editor.innerHTML;
-    onChange(newValue);
-  }, [onChange]);
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    // Handle shortcuts
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey) {
-      switch (e.key.toLowerCase()) {
-        case "b":
-          e.preventDefault();
-          execCommand("bold");
-          break;
-        case "i":
-          e.preventDefault();
-          execCommand("italic");
-          break;
-        case "u":
-          e.preventDefault();
-          execCommand("underline");
-          break;
-        case "z":
-          e.preventDefault();
-          execCommand("undo");
-          break;
-        case "y":
-          e.preventDefault();
-          execCommand("redo");
-          break;
-      }
-    }
-  }, [execCommand]);
-
-  const handleLink = () => {
-    saveSelection();
-    setShowLinkInput(true);
-  };
-
-  const handleLinkConfirm = () => {
-    if (linkUrl.trim()) {
-      restoreSelection();
-      execCommand("createLink", linkUrl);
-    }
-    setShowLinkInput(false);
-    setLinkUrl("");
-  };
-
-  const handleImage = () => {
-    saveSelection();
-    setShowImageInput(true);
-  };
-
-  const handleImageConfirm = () => {
-    if (imageUrl.trim()) {
-      restoreSelection();
-      execCommand("insertImage", imageUrl);
-    }
-    setShowImageInput(false);
-    setImageUrl("");
-  };
-
-  const handleTextColor = (color: string) => {
-    restoreSelection();
-    document.execCommand("foreColor", false, color);
-    const editor = editorRef.current;
-    if (editor) onChange(editor.innerHTML);
-  };
-
-  const handleHighlight = (color: string) => {
-    restoreSelection();
-    document.execCommand("hiliteColor", false, color);
-    const editor = editorRef.current;
-    if (editor) onChange(editor.innerHTML);
-  };
-
-  const handleFormatBlock = (tag: string) => {
-    execCommand("formatBlock", tag);
-  };
-
-  const isActive = (command: string) => {
-    try {
-      return document.queryCommandState(command);
-    } catch {
-      return false;
-    }
-  };
-
-  const getActiveFormat = () => {
     const selection = window.getSelection();
-    if (!selection || !selection.anchorNode) return null;
-    let node: Node | null = selection.anchorNode;
-    if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
-    while (node && node !== editorRef.current) {
-      if (node instanceof HTMLElement) {
-        const tag = node.tagName.toLowerCase();
-        if (["h1", "h2", "h3", "p", "blockquote", "pre"].includes(tag)) return tag;
-      }
-      node = node.parentElement;
+    if (!selection) return;
+    selection.removeAllRanges();
+    const saved = savedRangeRef.current;
+    if (saved && editor.contains(saved.commonAncestorContainer)) {
+      selection.addRange(saved);
+      return;
     }
-    return null;
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    selection.addRange(range);
+  }, []);
+
+  const refreshToolbar = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const selection = window.getSelection();
+    if (!selection || !selection.anchorNode || !editor.contains(selection.anchorNode)) return;
+
+    const commands = [
+      "bold",
+      "italic",
+      "underline",
+      "strikeThrough",
+      "insertUnorderedList",
+      "insertOrderedList",
+      "justifyLeft",
+      "justifyCenter",
+      "justifyRight",
+      "superscript",
+      "subscript",
+    ];
+    const states: Record<string, boolean> = {};
+    for (const command of commands) {
+      try {
+        states[command] = document.queryCommandState(command);
+      } catch {
+        states[command] = false;
+      }
+    }
+    setActiveCommands(states);
+
+    const anchor = selection.anchorNode;
+    const element =
+      anchor instanceof Element ? anchor : anchor?.parentElement ?? null;
+    let block: Element | null =
+      element?.closest("h1,h2,h3,pre,blockquote,p,div") ?? null;
+    while (
+      block &&
+      block !== editor &&
+      block.parentElement &&
+      block.parentElement !== editor
+    ) {
+      const parentBlock: Element | null = block.parentElement.closest(
+        "h1,h2,h3,pre,blockquote,p,div"
+      );
+      if (!parentBlock || parentBlock === editor) break;
+      block = parentBlock;
+    }
+    setActiveBlock(block?.tagName.toLowerCase() || "");
+  }, []);
+
+  const emitChange = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const html = editor.innerHTML;
+    lastValueRef.current = html;
+    const text = htmlToText(html);
+    setCharCount(text.length);
+    setIsEmpty(!text.trim());
+    if (limit && text.length < limit) setLimitHit(false);
+    onChange(html);
+  }, [limit, onChange]);
+
+  const runCommand = useCallback(
+    (command: string, commandValue?: string) => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      const current = window.getSelection();
+      const currentRange =
+        current && current.rangeCount > 0 ? current.getRangeAt(0) : null;
+      const hasEditorSelection =
+        !!currentRange && editor.contains(currentRange.commonAncestorContainer);
+      if (!hasEditorSelection) restoreSelection();
+      try {
+        document.execCommand(command, false, commandValue);
+      } catch {
+        // execCommand is unsupported in a few edge environments; the editor
+        // still remains usable for plain typing.
+      }
+      const selection = window.getSelection();
+      if (selection && selection.rangeCount > 0) {
+        savedRangeRef.current = selection.getRangeAt(0).cloneRange();
+      }
+      emitChange();
+      refreshToolbar();
+    },
+    [emitChange, refreshToolbar, restoreSelection]
+  );
+
+  const setBlock = useCallback(
+    (tag: string) => {
+      runCommand("formatBlock", `<${tag}>`);
+    },
+    [runCommand]
+  );
+
+  const insertHtml = useCallback(
+    (html: string) => {
+      restoreSelection();
+      try {
+        document.execCommand("insertHTML", false, html);
+      } catch {
+        return;
+      }
+      const selection = window.getSelection();
+      if (selection && selection.rangeCount > 0) {
+        savedRangeRef.current = selection.getRangeAt(0).cloneRange();
+      }
+      emitChange();
+      refreshToolbar();
+    },
+    [emitChange, refreshToolbar, restoreSelection]
+  );
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (lastValueRef.current === value) return;
+    editor.innerHTML = value || "";
+    lastValueRef.current = value || "";
+    const text = htmlToText(value || "");
+    setCharCount(text.length);
+    setIsEmpty(!text.trim());
+  }, [value]);
+
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const editor = editorRef.current;
+      const selection = window.getSelection();
+      if (!editor || !selection || selection.rangeCount === 0) return;
+      const range = selection.getRangeAt(0);
+      if (editor.contains(range.commonAncestorContainer)) {
+        savedRangeRef.current = range.cloneRange();
+        refreshToolbar();
+      }
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => document.removeEventListener("selectionchange", onSelectionChange);
+  }, [refreshToolbar]);
+
+  useEffect(() => {
+    if (!popover) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest(".rte-popover") || target?.closest(".rte-popover-trigger")) return;
+      setPopover(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPopover(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [popover]);
+
+  const togglePopover = (next: Exclude<Popover, null>) => {
+    saveSelection();
+    setPopover((current) => (current === next ? null : next));
+    setLinkError("");
+    setImageError("");
   };
 
-  const activeFormat = getActiveFormat();
+  const isToolActive = (id: ToolId): boolean => {
+    switch (id) {
+      case "bold":
+        return !!activeCommands.bold;
+      case "italic":
+        return !!activeCommands.italic;
+      case "underline":
+        return !!activeCommands.underline;
+      case "strike":
+        return !!activeCommands.strikeThrough;
+      case "ul":
+        return !!activeCommands.insertUnorderedList;
+      case "ol":
+        return !!activeCommands.insertOrderedList;
+      case "alignLeft":
+        return !!activeCommands.justifyLeft;
+      case "alignCenter":
+        return !!activeCommands.justifyCenter;
+      case "alignRight":
+        return !!activeCommands.justifyRight;
+      case "superscript":
+        return !!activeCommands.superscript;
+      case "subscript":
+        return !!activeCommands.subscript;
+      case "h1":
+        return activeBlock === "h1";
+      case "h2":
+        return activeBlock === "h2";
+      case "h3":
+        return activeBlock === "h3";
+      case "paragraph":
+        return !activeBlock || activeBlock === "p" || activeBlock === "div";
+      case "codeBlock":
+        return activeBlock === "pre";
+      case "blockquote":
+        return activeBlock === "blockquote";
+      case "color":
+      case "highlight":
+      case "link":
+      case "image":
+        return popover === id;
+      default:
+        return false;
+    }
+  };
 
-  const colors = [
-    "#10b981", "#34d399", "#a3e635", "#5eead4", // greens
-    "#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe", // blues
-    "#f59e0b", "#fbbf24", "#fcd34d", "#fef3c7", // ambers
-    "#ef4444", "#f87171", "#fca5a5", "#fee2e2", // reds
-    "#8b5cf6", "#a78bfa", "#c4b5fd", "#ede9fe", // purples
-    "#ec4899", "#f472b6", "#f9a8d4", "#fce7f3", // pinks
-    "#000000", "#374151", "#6b7280", "#9ca3af", // grays
-    "#ffffff",
-  ];
+  const runTool = (id: ToolId) => {
+    switch (id) {
+      case "undo":
+        runCommand("undo");
+        break;
+      case "redo":
+        runCommand("redo");
+        break;
+      case "bold":
+      case "italic":
+      case "underline":
+      case "strike":
+      case "superscript":
+      case "subscript":
+        runCommand(
+          id === "strike"
+            ? "strikeThrough"
+            : id === "superscript"
+              ? "superscript"
+              : id === "subscript"
+                ? "subscript"
+                : id
+        );
+        break;
+      case "ul":
+        runCommand("insertUnorderedList");
+        break;
+      case "ol":
+        runCommand("insertOrderedList");
+        break;
+      case "alignLeft":
+        runCommand("justifyLeft");
+        break;
+      case "alignCenter":
+        runCommand("justifyCenter");
+        break;
+      case "alignRight":
+        runCommand("justifyRight");
+        break;
+      case "h1":
+        setBlock("h1");
+        break;
+      case "h2":
+        setBlock("h2");
+        break;
+      case "h3":
+        setBlock("h3");
+        break;
+      case "paragraph":
+        setBlock("p");
+        break;
+      case "codeBlock":
+        setBlock("pre");
+        break;
+      case "blockquote":
+        setBlock("blockquote");
+        break;
+      case "clear":
+        runCommand("removeFormat");
+        setBlock("p");
+        break;
+      case "color":
+      case "highlight":
+      case "link":
+      case "image":
+        togglePopover(id);
+        break;
+    }
+  };
 
-  const highlightColors = [
-    "#fef08a", "#fde047", "#facc15", // yellows
-    "#bbf7d0", "#86efac", "#4ade80", // greens
-    "#bfdbfe", "#93c5fd", "#60a5fa", // blues
-    "#fbcfe8", "#f9a8d4", "#f472b6", // pinks
-    "#fecaca", "#fca5a5", "#f87171", // reds
-    "#ddd6fe", "#c4b5fd", "#a78bfa", // purples
-    "#e5e7eb", "#d1d5db", "#9ca3af", // grays
-    "transparent",
-  ];
+  const applyColor = (color: string) => {
+    runCommand(popover === "highlight" ? "hiliteColor" : "foreColor", color);
+    setPopover(null);
+  };
+
+  const applyLink = () => {
+    const href = normalizeLink(linkValue);
+    if (!href) {
+      setLinkError(t("Enter a valid link."));
+      return;
+    }
+    const saved = savedRangeRef.current;
+    if (saved && !saved.collapsed) {
+      runCommand("createLink", href);
+    } else {
+      insertHtml(
+        `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(href)}</a>`
+      );
+    }
+    setPopover(null);
+    setLinkValue("");
+    setLinkError("");
+  };
+
+  const applyImage = () => {
+    const src = normalizeImage(imageValue);
+    if (!src) {
+      setImageError(t("Enter a valid image URL."));
+      return;
+    }
+    insertHtml(`<img src="${escapeHtml(src)}" alt="" />`);
+    setPopover(null);
+    setImageValue("");
+    setImageError("");
+  };
+
+  const handleBeforeInput = (event: FormEvent<HTMLDivElement>) => {
+    if (!limit) return;
+    const native = event.nativeEvent as InputEvent;
+    if (native.inputType !== "insertText" || !native.data) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    const current = htmlToText(editor.innerHTML).length;
+    const selected = window.getSelection()?.toString().length || 0;
+    if (current - selected + native.data.length > limit) {
+      event.preventDefault();
+      setLimitHit(true);
+    }
+  };
+
+  const handlePaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
+    const text = event.clipboardData.getData("text/plain");
+    if (!text) return;
+    event.preventDefault();
+    const editor = editorRef.current;
+    if (!editor) return;
+    const current = htmlToText(editor.innerHTML).length;
+    const selected = window.getSelection()?.toString().length || 0;
+    const remaining = limit ? Math.max(0, limit - (current - selected)) : text.length;
+    const inserted = text.slice(0, remaining);
+    if (!inserted) {
+      setLimitHit(true);
+      return;
+    }
+    restoreSelection();
+    try {
+      document.execCommand("insertText", false, inserted);
+    } catch {
+      return;
+    }
+    setLimitHit(inserted.length < text.length);
+    emitChange();
+    refreshToolbar();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const mod = event.metaKey || event.ctrlKey;
+    if (!mod) return;
+    const key = event.key.toLowerCase();
+    if (key === "b") {
+      event.preventDefault();
+      runCommand("bold");
+    } else if (key === "i") {
+      event.preventDefault();
+      runCommand("italic");
+    } else if (key === "u") {
+      event.preventDefault();
+      runCommand("underline");
+    } else if (key === "k") {
+      event.preventDefault();
+      togglePopover("link");
+    } else if (key === "y" || (key === "z" && event.shiftKey)) {
+      event.preventDefault();
+      runCommand("redo");
+    }
+  };
 
   if (readOnly) {
     return (
       <div
-        className={cn(
-          "prose prose-sm max-w-none p-4",
-          "bg-white dark:bg-gray-900",
-          "rounded-xl border border-line",
-          className
-        )}
-        dangerouslySetInnerHTML={{ __html: value }}
+        className={cn("rich-text-content", className)}
+        dangerouslySetInnerHTML={{ __html: value || "" }}
       />
     );
   }
 
+  const renderPopover = (id: Exclude<Popover, null>) => {
+    if (id === "color" || id === "highlight") {
+      const colors = id === "highlight" ? HIGHLIGHT_COLORS : TEXT_COLORS;
+      return (
+        <div
+          className="rte-popover color-picker"
+          role="dialog"
+          aria-label={id === "highlight" ? t("Highlight color") : t("Text color")}
+        >
+          <div className="rte-popover-heading">
+            {id === "highlight" ? t("Highlight color") : t("Text color")}
+          </div>
+          <div className="color-grid">
+            {colors.map((color) => (
+              <button
+                key={color}
+                type="button"
+                className={cn("color-swatch", color === "transparent" && "is-transparent")}
+                style={color === "transparent" ? undefined : { backgroundColor: color }}
+                title={color === "transparent" ? t("No highlight") : color}
+                aria-label={color === "transparent" ? t("No highlight") : color}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => applyColor(color)}
+              />
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (id === "link") {
+      return (
+        <div className="rte-popover rte-url-popover" role="dialog" aria-label={t("Insert link")}>
+          <label className="rte-popover-label" htmlFor="rte-link-input">
+            {t("Link URL")}
+          </label>
+          <input
+            id="rte-link-input"
+            className="rte-popover-input"
+            value={linkValue}
+            onChange={(event) => {
+              setLinkValue(event.target.value);
+              setLinkError("");
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                applyLink();
+              }
+            }}
+            placeholder="https://example.com"
+            autoFocus
+            inputMode="url"
+          />
+          {linkError && <span className="rte-popover-error">{linkError}</span>}
+          <div className="rte-popover-actions">
+            <button
+              type="button"
+              className="rte-popover-button secondary"
+              onClick={() => setPopover(null)}
+            >
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              className="rte-popover-button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={applyLink}
+            >
+              {t("Add link")}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="rte-popover rte-url-popover" role="dialog" aria-label={t("Insert image")}>
+        <label className="rte-popover-label" htmlFor="rte-image-input">
+          {t("Image URL")}
+        </label>
+        <input
+          id="rte-image-input"
+          className="rte-popover-input"
+          value={imageValue}
+          onChange={(event) => {
+            setImageValue(event.target.value);
+            setImageError("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              applyImage();
+            }
+          }}
+          placeholder="https://example.com/photo.jpg"
+          autoFocus
+          inputMode="url"
+        />
+        {imageError && <span className="rte-popover-error">{imageError}</span>}
+        <div className="rte-popover-actions">
+          <button
+            type="button"
+            className="rte-popover-button secondary"
+            onClick={() => setPopover(null)}
+          >
+            {t("Cancel")}
+          </button>
+          <button
+            type="button"
+            className="rte-popover-button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={applyImage}
+          >
+            {t("Add image")}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderTool = (tool: Tool) => {
+    const active = isToolActive(tool.id);
+    const hasPopover = tool.id === "color" || tool.id === "highlight" || tool.id === "link" || tool.id === "image";
+
+    if (!hasPopover) {
+      return (
+        <button
+          key={tool.id}
+          type="button"
+          className={cn("toolbar-btn", active && "active")}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => runTool(tool.id)}
+          title={t(tool.label)}
+          aria-label={t(tool.label)}
+          aria-pressed={active}
+          disabled={disabled}
+        >
+          {tool.icon}
+        </button>
+      );
+    }
+
+    return (
+      <div className="rte-popover-wrap" key={tool.id}>
+        <button
+          type="button"
+          className={cn("toolbar-btn rte-popover-trigger", active && "active")}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => runTool(tool.id)}
+          title={t(tool.label)}
+          aria-label={t(tool.label)}
+          aria-haspopup="dialog"
+          aria-expanded={popover === tool.id}
+          disabled={disabled}
+        >
+          {tool.icon}
+        </button>
+        {popover === tool.id && renderPopover(tool.id)}
+      </div>
+    );
+  };
+
   return (
-    <div className={cn("rich-text-editor", className)}>
-      {/* Toolbar */}
-      <div
-        className={cn(
-          "toolbar flex flex-wrap gap-1 p-2",
-          "bg-white/80 dark:bg-gray-900/80",
-          "backdrop-blur-sm",
-          "border-b border-line",
-          "rounded-t-xl",
-          isFocused && "ring-2 ring-accent/30"
-        )}
-        role="toolbar"
-        aria-label={t("Text formatting")}
-      >
-        {TOOLBAR_GROUPS.map((group, groupIndex) => (
-          <div key={groupIndex} className="flex items-center gap-1">
-            {group.map((cmd) => {
-              const isFormatBlock = ["heading1", "heading2", "heading3", "type", "blockquote"].includes(cmd);
-              const isActiveFormat = isFormatBlock ? activeFormat === cmd.replace("heading", "h").replace("type", "p") : isActive(cmd);
-
-              if (cmd === "textColor" || cmd === "highlight") {
-                const isTextColor = cmd === "textColor";
-                const colorOptions = isTextColor ? colors : highlightColors;
-                return (
-                  <div key={cmd} className="relative inline-flex">
-                    <button
-                      type="button"
-                      className={cn(
-                        "toolbar-btn p-2 rounded-lg",
-                        "hover:bg-gray-100 dark:hover:bg-gray-800",
-                        "transition-colors",
-                        disabled && "opacity-50 cursor-not-allowed",
-                        isActiveFormat && "bg-accent/20 text-accent"
-                      )}
-                      onClick={() => {}}
-                      disabled={disabled}
-                      aria-label={t(COMMAND_LABELS[cmd] || cmd)}
-                    >
-                      {COMMAND_ICONS[cmd]}
-                    </button>
-                    <div className="color-picker absolute bottom-full left-0 mb-2 p-2 bg-white dark:bg-gray-900 border border-line rounded-xl shadow-lg grid grid-cols-8 gap-1 z-50">
-                      {colorOptions.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          className="w-6 h-6 rounded border border-line hover:scale-110 transition-transform"
-                          style={{ backgroundColor: color }}
-                          onClick={() => isTextColor ? handleTextColor(color) : handleHighlight(color)}
-                          disabled={disabled}
-                          aria-label={color === "transparent" ? "Clear" : color}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                );
-              }
-
-              if (cmd === "createLink") {
-                return (
-                  <div key={cmd} className="relative">
-                    <button
-                      type="button"
-                      className={cn(
-                        "toolbar-btn p-2 rounded-lg",
-                        "hover:bg-gray-100 dark:hover:bg-gray-800",
-                        "transition-colors",
-                        disabled && "opacity-50 cursor-not-allowed",
-                        isActiveFormat && "bg-accent/20 text-accent"
-                      )}
-                      onClick={handleLink}
-                      disabled={disabled}
-                      aria-label={t(COMMAND_LABELS[cmd] || cmd)}
-                    >
-                      {COMMAND_ICONS[cmd]}
-                    </button>
-                    {showLinkInput && (
-                      <div className="link-input absolute bottom-full left-0 mb-2 flex gap-2 p-2 bg-white dark:bg-gray-900 border border-line rounded-xl shadow-lg z-50 w-80">
-                        <input
-                          type="url"
-                          value={linkUrl}
-                          onChange={(e) => setLinkUrl(e.target.value)}
-                          placeholder="https://example.com"
-                          className="flex-1 input text-sm"
-                          autoFocus
-                          onKeyDown={(e) => e.key === "Enter" && handleLinkConfirm()}
-                          disabled={disabled}
-                        />
-                        <button type="button" className="btn btn-primary btn-sm" onClick={handleLinkConfirm} disabled={disabled}>{t("Insert")}</button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setShowLinkInput(false); setLinkUrl(""); }} disabled={disabled}><X size={16} /></button>
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-
-              if (cmd === "insertImage") {
-                return (
-                  <div key={cmd} className="relative">
-                    <button
-                      type="button"
-                      className={cn(
-                        "toolbar-btn p-2 rounded-lg",
-                        "hover:bg-gray-100 dark:hover:bg-gray-800",
-                        "transition-colors",
-                        disabled && "opacity-50 cursor-not-allowed"
-                      )}
-                      onClick={handleImage}
-                      disabled={disabled}
-                      aria-label={t(COMMAND_LABELS[cmd] || cmd)}
-                    >
-                      {COMMAND_ICONS[cmd]}
-                    </button>
-                    {showImageInput && (
-                      <div className="image-input absolute bottom-full left-0 mb-2 flex gap-2 p-2 bg-white dark:bg-gray-900 border border-line rounded-xl shadow-lg z-50 w-80">
-                        <input
-                          type="url"
-                          value={imageUrl}
-                          onChange={(e) => setImageUrl(e.target.value)}
-                          placeholder="https://example.com/image.jpg"
-                          className="flex-1 input text-sm"
-                          autoFocus
-                          onKeyDown={(e) => e.key === "Enter" && handleImageConfirm()}
-                          disabled={disabled}
-                        />
-                        <button type="button" className="btn btn-primary btn-sm" onClick={handleImageConfirm} disabled={disabled}>{t("Insert")}</button>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setShowImageInput(false); setImageUrl(""); }} disabled={disabled}><X size={16} /></button>
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-
-              return (
-                <button
-                  key={cmd}
-                  type="button"
-                  className={cn(
-                    "toolbar-btn p-2 rounded-lg",
-                    "hover:bg-gray-100 dark:hover:bg-gray-800",
-                    "transition-colors",
-                    disabled && "opacity-50 cursor-not-allowed",
-                    isActiveFormat && "bg-accent/20 text-accent"
-                  )}
-                  onClick={() => {
-                    if (isFormatBlock) {
-                      const tag = cmd.replace("heading", "h").replace("type", "p");
-                      handleFormatBlock(tag);
-                    } else {
-                      execCommand(cmd);
-                    }
-                  }}
-                  disabled={disabled}
-                  aria-label={t(COMMAND_LABELS[cmd] || cmd)}
-                  aria-pressed={isActiveFormat}
-                >
-                  {COMMAND_ICONS[cmd]}
-                </button>
-              );
-            })}
-            {groupIndex < TOOLBAR_GROUPS.length - 1 && (
-              <div className="w-px h-6 bg-line mx-1" aria-hidden="true" />
-            )}
+    <div className={cn("rich-text-editor", disabled && "is-disabled", className)}>
+      <div className="toolbar" role="toolbar" aria-label={t("Text formatting")}>
+        {TOOL_GROUPS.map((group, groupIndex) => (
+          <div className="toolbar-group" key={groupIndex}>
+            {group.map(renderTool)}
+            {groupIndex < TOOL_GROUPS.length - 1 && <span className="toolbar-sep" aria-hidden="true" />}
           </div>
         ))}
-        <div className="flex-1" />
-        <span className="text-xs text-ink-muted px-2 flex items-center">
-          {charCount}/{maxLength}
-        </span>
+        {limit > 0 && (
+          <span
+            className={cn(
+              "toolbar-count",
+              charCount >= limit * 0.9 && "is-near",
+              charCount >= limit && "is-full"
+            )}
+            title={t("Character count")}
+          >
+            {countLabel}
+          </span>
+        )}
       </div>
-
-      {/* Editor */}
       <div
         ref={editorRef}
-        className={cn(
-          "editor min-h-[150px] max-h-[400px] overflow-y-auto p-4",
-          "bg-white dark:bg-gray-900",
-          "rounded-b-xl",
-          "border border-line border-t-0",
-          "focus:outline-none focus:ring-2 focus:ring-accent/30",
-          disabled && "opacity-60",
-          readOnly && "pointer-events-none"
-        )}
-        contentEditable={!disabled && !readOnly}
-        onInput={handleInput}
-        onKeyDown={handleKeyDown}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => { setIsFocused(false); saveSelection(); }}
-        data-placeholder={placeholder}
-        spellCheck={true}
+        className="editor"
+        contentEditable={!disabled}
+        suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
-        aria-label={placeholder}
+        aria-label={placeholder || t("Rich text editor")}
+        data-placeholder={placeholder || t("Write something…")}
+        data-empty={isEmpty ? "true" : "false"}
+        onInput={emitChange}
+        onBeforeInput={handleBeforeInput}
+        onPaste={handlePaste}
+        onKeyDown={handleKeyDown}
+        onKeyUp={refreshToolbar}
+        onMouseUp={refreshToolbar}
+        onFocus={saveSelection}
+        onBlur={saveSelection}
       />
-
-      <style jsx>{`
-        .rich-text-editor .editor:empty:before {
-          content: attr(data-placeholder);
-          color: var(--ink-subtle);
-          pointer-events: none;
-        }
-        .rich-text-editor .toolbar-btn {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 32px;
-          height: 32px;
-          color: var(--ink);
-        }
-        .rich-text-editor .color-picker button {
-          border: 2px solid transparent;
-        }
-        .rich-text-editor .color-picker button:hover {
-          transform: scale(1.15);
-          border-color: var(--accent);
-        }
-        .rich-text-editor .editor {
-          line-height: 1.7;
-        }
-        .rich-text-editor .editor h1 { font-size: 2rem; font-weight: 700; margin: 1rem 0 0.5rem; }
-        .rich-text-editor .editor h2 { font-size: 1.5rem; font-weight: 600; margin: 1rem 0 0.5rem; }
-        .rich-text-editor .editor h3 { font-size: 1.25rem; font-weight: 600; margin: 1rem 0 0.5rem; }
-        .rich-text-editor .editor p { margin: 0.5rem 0; }
-        .rich-text-editor .editor blockquote {
-          border-left: 3px solid var(--accent);
-          padding-left: 1rem;
-          margin: 1rem 0;
-          font-style: italic;
-          color: var(--ink-muted);
-          background: var(--accent-light);
-          border-radius: 0 8px 8px 0;
-        }
-        .rich-text-editor .editor ul,
-        .rich-text-editor .editor ol {
-          margin: 0.5rem 0;
-          padding-left: 1.5rem;
-        }
-        .rich-text-editor .editor li { margin: 0.25rem 0; }
-        .rich-text-editor .editor code {
-          background: var(--gray-100);
-          padding: 0.125rem 0.375rem;
-          border-radius: 4px;
-          font-family: monospace;
-          font-size: 0.9em;
-        }
-        .rich-text-editor .editor pre {
-          background: var(--gray-900);
-          color: var(--gray-100);
-          padding: 1rem;
-          border-radius: 8px;
-          overflow-x: auto;
-          margin: 1rem 0;
-        }
-        .rich-text-editor .editor pre code {
-          background: transparent;
-          padding: 0;
-          color: inherit;
-        }
-        .rich-text-editor .editor a {
-          color: var(--accent);
-          text-decoration: underline;
-        }
-        .rich-text-editor .editor img {
-          max-width: 100%;
-          height: auto;
-          border-radius: 8px;
-          margin: 0.5rem 0;
-        }
-        .rich-text-editor .editor mark {
-          padding: 0.125rem 0.25rem;
-          border-radius: 2px;
-        }
-      `}</style>
+      {limitHit && <p className="rte-limit-note">{t("Character limit reached.")}</p>}
     </div>
   );
 }
-
-export default RichTextEditor;

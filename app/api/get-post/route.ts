@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { pagination } from "@/lib/pagination";
 import { getDb } from "@/lib/mongodb";
 import { handleApiError } from "@/lib/api";
+import { sanitizeRichText } from "@/lib/sanitize";
+import { normalizeRichTextHtml } from "@/lib/html";
 
 export async function GET(req: NextRequest) {
   try {
@@ -61,7 +63,13 @@ export async function GET(req: NextRequest) {
       .toArray();
 
     const hasMore = posts.length > limit;
-    const items = posts.slice(0, limit).map(({ _id, ...post }) => ({ id: _id, ...post }));
+    const items = posts.slice(0, limit).map(({ _id, ...post }) => ({
+      id: _id,
+      ...post,
+      description: sanitizeRichText(
+        normalizeRichTextHtml(typeof post.description === "string" ? post.description : "")
+      ),
+    }));
     return NextResponse.json(paged ? { items, hasMore } : items);
 
   } catch (error) {

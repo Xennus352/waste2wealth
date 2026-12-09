@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  ReactNode,
-} from "react";
-import { Triangle } from "react-loader-spinner";
+import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import Loading3D from "@/components/visual/Loading3D";
 
 export type AuthUser = {
   id: string;
@@ -34,7 +28,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         // A 429 from the host's edge limit (or any transient error) must not sign
         // the member out — /api/auth/me answers 200 with user:null when signed out.
-        if (!res.ok) return;
+        // Also handle 401/403 explicitly: clear user and stop loading.
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            setUser(null);
+          }
+          if (active) setLoading(false);
+          return;
+        }
         const data = await res.json();
         if (!active) return;
         if (data.user) {
@@ -69,17 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={user}>
       {loading ? (
-        <div className="flex items-center justify-center min-h-screen">
-          <Triangle
-            visible={true}
-            height="90"
-            width="90"
-            color="#4fa94d"
-            ariaLabel="triangle-loading"
-            wrapperStyle={{}}
-            wrapperClass=""
-          />
-        </div>
+        <Loading3D label="Loading your community…" />
       ) : (
         children
       )}

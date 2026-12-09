@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { usePreferences } from "@/context/PreferencesContext";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Heart, MessageCircle, Trash2, Share2 } from "lucide-react";
+import { ArrowRight, Heart, MessageCircle } from "lucide-react";
 import { Like, PostData } from "@/types";
 import { TimeFormatter } from "@/utils/timeFormatter";
 import { useAuth } from "@/context/AuthContext";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import toast from "react-hot-toast";
+import { htmlToSingleLine, htmlToText } from "@/lib/html";
+import { AnimatePresence, motion } from "framer-motion";
 import { CommentDialog } from "./CommentDialog";
+import PostOwnerActions from "./PostOwnerActions";
 import ShareButton from "./ShareButton";
 
 export function PostCard({
@@ -21,6 +24,7 @@ export function PostCard({
   onDelete: (id: string) => void;
 }) {
   const user = useAuth();
+  const router = useRouter();
   const [likesCount, setLikesCount] = useState(post?.likes_count || 0);
   const [isLiked, setIsLiked] = useState(
     post?.likes?.some((like) => like.user_id === user?.id) || false
@@ -96,118 +100,153 @@ export function PostCard({
     );
   }
 
-  // delete post
-  const handleDelete = async (post_id: string) => {
-    try {
-      const res = await axios.post("/api/delete-post", { post_id });
-      if (res.data.success) {
-        onDelete(post.id);
-        toast.success("Post deleted!");
-      }
-    } catch (err) {
-      toast.error("Failed to delete post");
-    }
-  };
-
   const displayName = post.profiles?.display_name || t("Member");
   const initial = displayName.charAt(0).toUpperCase();
   const hasImages = post.image_url && post.image_url.length > 0;
+  const plainText = htmlToText(post.description || "");
+  const isLong = plainText.length > 150;
+  const previewText = isLong
+    ? htmlToSingleLine(post.description || "", 150)
+    : "";
+  const imageAlt = htmlToSingleLine(post.description || "", 80) || displayName;
+
+  const prefersReduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   return (
-    <article className="card social-post">
-      <header className="social-post-header">
-        <Link href={`/members/${post.user_id}`} className="social-author">
-          <Avatar className="w-10 h-10">
-            <AvatarFallback className="bg-accent-light text-accent text-base font-medium">
-              {initial}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <strong className="text-ink">{displayName}</strong>
-            <small className="text-ink-subtle block mt-0.5">{TimeFormatter(post.created_at)}</small>
-          </div>
-        </Link>
-        {post.user_id === user?.id && (
-          <button
-            className="icon-button text-ink-subtle hover:text-error"
-            aria-label={t("Delete post")}
-            onClick={() => handleDelete(post.id)}
-          >
-            <Trash2 size={16} />
-          </button>
-        )}
-      </header>
-
-      <div className="social-post-body">
-        <Link href={`/post/${post.id}`} className="post-text block">
-          <div
-            className="text-ink prose prose-sm max-w-none rich-text-content"
-            dangerouslySetInnerHTML={{ __html: post.description || "" }}
+    <AnimatePresence mode="wait">
+      <motion.article
+        key={post.id}
+        className="card social-post"
+        initial={{ opacity: 0, height: 0, scale: 0.95, filter: "blur(4px)" }}
+        animate={{ opacity: 1, height: "auto", scale: 1, filter: "blur(0px)" }}
+        exit={{ opacity: 0, height: 0, scale: 0.95, filter: "blur(4px)" }}
+        whileHover={{ y: -3 }}
+        transition={{
+          type: "spring",
+          stiffness: 260,
+          damping: 28,
+          duration: 0.35,
+        }}
+        style={{ willChange: "opacity, height, transform, filter" }}
+      >
+        <header className="social-post-header">
+          <Link href={`/members/${post.user_id}`} className="social-author">
+            <Avatar className="w-10 h-10">
+              <AvatarFallback className="bg-accent-light text-accent text-base font-medium">
+                {initial}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <strong className="text-ink">{displayName}</strong>
+              <small className="text-ink-subtle block mt-0.5">{TimeFormatter(post.created_at)}</small>
+            </div>
+          </Link>
+          <PostOwnerActions
+            postId={post.id}
+            ownerId={post.user_id}
+            onDeleted={() => onDelete(post.id)}
           />
-        </Link>
-        {post.tags && post.tags.length > 0 && (
-          <div className="product-tags mt-4 flex flex-wrap gap-2">
-            {post.tags.map((tag) => (
-              <span key={tag} className="badge badge-neutral text-xs">
-                #{t(tag.charAt(0).toUpperCase() + tag.slice(1))}
-              </span>
-            ))}
-          </div>
-        )}
+        </header>
 
-        {hasImages && (
+        <div className="social-post-body">
           <div
-            className={`social-post-images mt-4 ${post.image_url.length > 1 ? "grid grid-cols-2 gap-3" : ""}`}
+            className="post-card-content"
+            role="link"
+            tabIndex={0}
+            aria-label={t("Read post")}
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest("a,button")) return;
+              router.push(`/post/${post.id}`);
+            }}
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                router.push(`/post/${post.id}`);
+              }
+            }}
           >
-            {post.image_url.map((image, index) => (
-              <Link href={`/post/${post.id}`} key={image} className="block rounded-xl overflow-hidden aspect-video">
-                <img
-                  src={image}
-                  alt={`${post.description.slice(0, 80)} · ${index + 1}`}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                />
+            {isLong ? (
+              <p className="post-text post-text-preview">{previewText}</p>
+            ) : (
+              <div
+                className="post-text rich-text-content"
+                dangerouslySetInnerHTML={{ __html: post.description || "" }}
+              />
+            )}
+          </div>
+          {isLong && (
+            <div className="post-see-more-row">
+              <Link href={`/post/${post.id}`} className="post-see-more">
+                {t("See more")}
+                <ArrowRight size={14} />
               </Link>
-            ))}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+          {post.tags && post.tags.length > 0 && (
+            <div className="product-tags mt-4 flex flex-wrap gap-2">
+              {post.tags.map((tag) => (
+                <span key={tag} className="badge badge-neutral text-xs">
+                  #{t(tag.charAt(0).toUpperCase() + tag.slice(1))}
+                </span>
+              ))}
+            </div>
+          )}
 
-      <div className="social-post-stats flex items-center gap-6 pt-4 border-t border-line">
-        <button
-          className={`flex items-center gap-2 text-sm font-medium transition-colors ${
-            isLiked ? "text-error" : "text-ink-subtle hover:text-error"
-          }`}
-          onClick={toggleLike}
-          disabled={likeBusy}
-          aria-pressed={isLiked}
-          aria-label={isLiked ? t("Unlike") : t("Like")}
-        >
-          <Heart
-            size={18}
-            fill={isLiked ? "currentColor" : "none"}
-            strokeWidth={isLiked ? 0 : 2}
-            className="transition-all"
-          />
-          <span className="tabular-nums">{likesCount}</span>
-        </button>
+          {hasImages && (
+            <div
+              className={`social-post-images mt-4 ${post.image_url.length > 1 ? "grid grid-cols-2 gap-3" : ""}`}
+            >
+              {post.image_url.map((image, index) => (
+                <Link href={`/post/${post.id}`} key={image} className="block rounded-xl overflow-hidden aspect-video">
+                  <img
+                    src={image}
+                    alt={`${imageAlt} · ${index + 1}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                  />
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
 
-        <button
-          className="flex items-center gap-2 text-sm font-medium text-ink-subtle hover:text-ink"
-          aria-label={t("Comments")}
-        >
-          <MessageCircle size={18} strokeWidth={2} />
-          <span className="tabular-nums">{post.comments_count || 0}</span>
-        </button>
+        <div className="social-post-stats flex items-center gap-6 pt-4 border-t border-line">
+          <button
+            className={`flex items-center gap-2 text-sm font-medium transition-colors ${
+              isLiked ? "text-error" : "text-ink-subtle hover:text-error"
+            }`}
+            onClick={toggleLike}
+            disabled={likeBusy}
+            aria-pressed={isLiked}
+            aria-label={isLiked ? t("Unlike") : t("Like")}
+          >
+            <Heart
+              size={18}
+              fill={isLiked ? "currentColor" : "none"}
+              strokeWidth={isLiked ? 0 : 2}
+              className="transition-all"
+            />
+            <span className="tabular-nums">{likesCount}</span>
+          </button>
 
-        <ShareButton post={post} />
-      </div>
+          <button
+            className="flex items-center gap-2 text-sm font-medium text-ink-subtle hover:text-ink"
+            aria-label={t("Comments")}
+          >
+            <MessageCircle size={18} strokeWidth={2} />
+            <span className="tabular-nums">{post.comments_count || 0}</span>
+          </button>
 
-      <div className="social-post-actions flex items-center gap-3 pt-4">
-        <CommentDialog postId={post.id} currentUserId={user?.id || ""} />
-      </div>
-    </article>
+          <ShareButton post={post} />
+        </div>
+
+        <div className="social-post-actions flex items-center gap-3 pt-4">
+          <CommentDialog postId={post.id} currentUserId={user?.id || ""} />
+        </div>
+      </motion.article>
+    </AnimatePresence>
   );
 }
 

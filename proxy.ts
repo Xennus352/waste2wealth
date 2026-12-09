@@ -4,7 +4,7 @@ import { jwtVerify } from "jose";
 
 const SESSION_COOKIE = "w2w_session";
 
-const PUBLIC_PATHS = ["/", "/auth", "/api/auth", "/api/health", "/api/telegram/webhook", "/uploads"];
+const PUBLIC_PATHS = ["/", "/auth", "/api/auth", "/api/health", "/api/telegram/webhook", "/uploads", "/games"];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some(
@@ -51,6 +51,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|glb|gltf|bin|ktx2|hdr|exr|mp4|webm|mp3|ogg|woff|woff2|ttf|otf)$).*)",
   ],
 };

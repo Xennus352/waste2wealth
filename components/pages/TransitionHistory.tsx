@@ -2,7 +2,7 @@
 import { usePreferences } from "@/context/PreferencesContext";
 import { useInfiniteRecords } from "@/lib/hooks/use-infinite-records";
 import InfiniteLoader from "./InfiniteLoader";
-import { ArrowDownLeft, ArrowUpRight, Award, Coins, History } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Award, Coins, History, Trophy } from "lucide-react";
 
 interface Transaction {
   id: string;
@@ -28,9 +28,12 @@ export default function TransitionHistory() {
       {records.map((item) => {
         const debit = ["transfer", "spend", "admin_debit"].includes(item.type);
         const isEngagementReward = item.type === "engagement_reward";
+        const isGameReward = item.type === "game_reward";
         const isPurchase = item.type === "points_purchase";
-        const fallback = isEngagementReward
-          ? t("Engagement reward")
+        const fallback = isGameReward
+          ? t("Game reward")
+          : isEngagementReward
+            ? t("Engagement reward")
           : isPurchase
             ? t("Points purchase")
             : item.product?.title ||
@@ -60,6 +63,8 @@ export default function TransitionHistory() {
                 <Coins size={20} />
               ) : isEngagementReward ? (
                 <Award size={20} />
+              ) : isGameReward ? (
+                <Trophy size={20} />
               ) : debit ? (
                 <ArrowUpRight size={20} />
               ) : (
