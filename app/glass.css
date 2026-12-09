@@ -9595,3 +9595,39 @@ html[data-motion="off"] .loading-3d { animation: none !important; }
 @media (max-width: 1023px) {
   body:has(.points-page.is-ai) .mobile-bottom-nav { display: none; }
 }
+
+/* Orizon embedded 3D loader */
+.loading-3d-ori { gap: 12px; overflow: hidden; }
+.loading-3d-frame {
+  display: block;
+  width: min(960px, 94vw);
+  height: min(560px, 72dvh);
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color-scheme: light;
+}
+.loading-3d-ori.is-compact { min-height: 0; padding: 0; gap: 0; }
+.loading-3d-mini {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  perspective: 200px;
+}
+.loading-3d-mini i {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 25%, rgba(255,255,255,0.95), rgba(233,227,245,0.9) 24%, rgba(56,169,255,0.35) 58%, rgba(87,68,131,0.55) 100%);
+  box-shadow: 0 0 18px rgba(177,139,216,0.55), inset -8px -8px 12px rgba(87,68,131,0.25);
+  animation: loading-3d-mini-orbit 1.5s ease-in-out infinite;
+}
+.loading-3d-mini i:nth-child(2) { inset: 14px; opacity: 0.65; animation-delay: -0.48s; filter: hue-rotate(35deg); }
+.loading-3d-mini i:nth-child(3) { inset: 3px; opacity: 0.4; animation-delay: -0.96s; filter: hue-rotate(-30deg); }
+@keyframes loading-3d-mini-orbit {
+  0%, 100% { transform: translateX(-5px) scale(0.88); }
+  50% { transform: translateX(5px) scale(1.04); }
+}

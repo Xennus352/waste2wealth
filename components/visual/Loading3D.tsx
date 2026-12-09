@@ -1,69 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Recycle } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 
-const ModelViewer = "model-viewer" as unknown as React.ElementType;
+// Shared Orizon "orbit" look, sphere pieces, ceramic/glass lighting, two accents,
+// super-smooth ring motion. Source:
+// https://www.orizon.co/lab/loaders#look=WzYsIm9yYml0IixbImxpZ2h0IiwicmluZyIsInNwaGVyZSIsImNlcmFtaWMiLCIjZTllM2Y1IiwiIzM4YTlmZiIsIiM1NzQ0ODMiLCJ0d28iLDExNywyMDUsMTgwLDAuNDcsMS40LDAuOTUsMTAsMS4zNSwxLjA1LDEuMTIsMTQsMC4zLDAsMS4xLDAsMC44OCwwLjEyLCJzdXBlciIsInN0dWRpbyIsMC4yOCwwLjM4LDAsMCwwLjY1LCJzb2Z0IiwxLjQ2LDAsMCw0MDAsImdsb3ciLCJsaWdodCIsLTI1LCIjYjE4YmQ4IiwxLDAuNzUsMS40NSw2NV0sWzAsMS43ODUwNTY0NTI0MDkyMDE2LDcuMDc1OTIzOTY2MDkxMzI0XSxbMCwtMC4xMiwwXSw1LjczNTg5NjE5MjgyMjI0LDAuNjg5ODgxMzQ5MjI5ODQ5MiwxLDEsMF0
+const ORIZON_LOOK =
+  "WzYsIm9yYml0IixbImxpZ2h0IiwicmluZyIsInNwaGVyZSIsImNlcmFtaWMiLCIjZTllM2Y1IiwiIzM4YTlmZiIsIiM1NzQ0ODMiLCJ0d28iLDExNywyMDUsMTgwLDAuNDcsMS40LDAuOTUsMTAsMS4zNSwxLjA1LDEuMTIsMTQsMC4zLDAsMS4xLDAsMC44OCwwLjEyLCJzdXBlciIsInN0dWRpbyIsMC4yOCwwLjM4LDAsMCwwLjY1LCJzb2Z0IiwxLjQ2LDAsMCw0MDAsImdsb3ciLCJsaWdodCIsLTI1LCIjYjE4YmQ4IiwxLDAuNzUsMS40NSw2NV0sWzAsMS43ODUwNTY0NTI0MDkyMDE2LDcuMDc1OTIzOTY2MDkxMzI0XSxbMCwtMC4xMiwwXSw1LjczNTg5NjE5MjgyMjI0LDAuNjg5ODgxMzQ5MjI5ODQ5MiwxLDEsMF0";
 
-function SpinningModel({
-  src,
-  poster,
-  alt,
-  orbit,
-  className,
-}: {
-  src: string;
-  poster: string;
-  alt: string;
-  orbit: string;
-  className: string;
-}) {
-  const host = useRef<HTMLDivElement | null>(null);
-  const [ready, setReady] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    import("@google/model-viewer")
-      .then(() => { if (active) setReady(true); })
-      .catch(() => { /* keep poster fallback */ });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    const el = host.current?.querySelector("model-viewer") as (HTMLElement & { loaded?: boolean }) | null;
-    if (!el) return;
-    const onLoad = () => setLoaded(true);
-    el.addEventListener("load", onLoad);
-    if (el.loaded) setLoaded(true);
-    return () => el.removeEventListener("load", onLoad);
-  }, []);
-
-  return (
-    <div ref={host} className={`loading-3d-model ${className} ${ready ? "is-ready" : ""} ${loaded ? "is-loaded" : ""}`}>
-      <ModelViewer
-        src={src}
-        poster={poster}
-        alt={alt}
-        auto-rotate=""
-        rotation-per-second="22deg"
-        camera-controls=""
-        interaction-prompt="none"
-        shadow-intensity="1"
-        shadow-softness="0.9"
-        environment-image="neutral"
-        exposure="1.2"
-        camera-orbit={orbit}
-        min-field-of-view="16deg"
-        max-field-of-view="42deg"
-        disable-zoom=""
-        touch-action="none"
-      />
-      <img src={poster} alt="" className="loading-3d-poster" loading="lazy" />
-    </div>
-  );
-}
+const ORIZON_SRC = `https://orizon-loaders.vercel.app/v3/?embed=1#look=${ORIZON_LOOK}`;
 
 export default function Loading3D({
   compact = false,
@@ -73,49 +18,28 @@ export default function Loading3D({
   label?: string;
 }) {
   const { t } = usePreferences();
-  return (
-    <div className={`loading-3d ${compact ? "is-compact" : ""}`} role="status" aria-live="polite">
-      <div className="loading-3d-stage" aria-hidden="true">
-        <span className="loading-3d-ring loading-3d-ring-a" />
-        <span className="loading-3d-ring loading-3d-ring-b" />
-        <span className="loading-3d-halo" />
-        {compact ? (
-          <SpinningModel
-            className="loading-3d-solo"
-            src="/models/fairy-bottle.glb"
-            poster="/models/fairy-bottle-poster.png"
-            alt="Spinning recycled bottle"
-            orbit="20deg 74deg 115%"
-          />
-        ) : (
-          <>
-            <SpinningModel
-              className="loading-3d-bin"
-              src="/models/recycle-bin.glb"
-              poster="/models/recycle-bin-poster.png"
-              alt="Spinning recycling bin"
-              orbit="-16deg 76deg 105%"
-            />
-            <SpinningModel
-              className="loading-3d-bottle"
-              src="/models/fairy-bottle.glb"
-              poster="/models/fairy-bottle-poster.png"
-              alt="Spinning recycled bottle"
-              orbit="24deg 74deg 125%"
-            />
-          </>
-        )}
-        <span className="loading-3d-spark loading-3d-spark-a"><Recycle size={12} /></span>
-        <span className="loading-3d-spark loading-3d-spark-b" />
-        <span className="loading-3d-spark loading-3d-spark-c" />
+
+  if (compact) {
+    return (
+      <div className="loading-3d loading-3d-ori is-compact" role="status" aria-live="polite">
+        <span className="loading-3d-mini" aria-hidden="true"><i /><i /><i /></span>
       </div>
-      {!compact && (
-        <div className="loading-3d-copy">
-          <span className="loading-3d-title">{t("Turning waste into wealth")}</span>
-          <span className="loading-3d-sub">{label || t("Loading…")}</span>
-          <span className="loading-3d-track"><i /></span>
-        </div>
-      )}
+    );
+  }
+
+  return (
+    <div className="loading-3d loading-3d-ori" role="status" aria-live="polite">
+      <iframe
+        className="loading-3d-frame"
+        src={ORIZON_SRC}
+        title={label || t("Loading…")}
+        allow="clipboard-write; web-share; fullscreen"
+        allowFullScreen
+        loading="eager"
+        sandbox="allow-scripts allow-same-origin allow-downloads"
+      />
+      {label && <span className="loading-3d-sub">{label}</span>}
+      <span className="sr-only">{t("Turning waste into wealth")}</span>
     </div>
   );
 }
