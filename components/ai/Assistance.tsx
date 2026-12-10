@@ -405,7 +405,7 @@ https://www.youtube.com/results?search_query= links for that item DIY.
             e.preventDefault();
             sendMessage(input);
           }}
-          className="ai-composer-form relative flex flex-col rounded-xl p-2 transition-all"
+          className="ai-composer-form relative flex flex-col rounded-xl p-2 transition-[border-color,box-shadow,background-color]"
         >
           <textarea
             value={input}
@@ -431,7 +431,7 @@ https://www.youtube.com/results?search_query= links for that item DIY.
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="bg-white p-2 rounded-full border border-zinc-200 shadow-sm text-zinc-500 hover:text-green-600 transition-all"
+                  className="bg-white p-2 rounded-full border border-zinc-200 shadow-sm text-zinc-500 hover:text-green-600 transition-colors"
                 >
                   <Camera size={18} />
                 </button>
@@ -440,7 +440,7 @@ https://www.youtube.com/results?search_query= links for that item DIY.
             <button
               type="submit" aria-label={t("Send message")}
               disabled={(!input.trim() && !pendingImage) || isTyping}
-              className={`h-11 w-11 rounded-full flex items-center justify-center text-white transition-all ${
+              className={`h-11 w-11 rounded-full flex items-center justify-center text-white transition-colors ${
                 isTyping
                   ? "bg-zinc-400"
                   : "bg-eco-primary text-eco-surface"

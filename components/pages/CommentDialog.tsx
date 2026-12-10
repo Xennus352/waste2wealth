@@ -218,7 +218,7 @@ export const CommentDialog = ({
           <Button
             onClick={handleSubmit}
             disabled={loading || !newComment.trim()}
-            className={`px-6 py-2 rounded-3xl bg-green-500 hover:bg-green-400 text-white shadow-lg transition-all ${
+            className={`px-6 py-2 rounded-3xl bg-green-500 hover:bg-green-400 text-white shadow-lg transition-[background-color,opacity] ${
               loading ? "opacity-60 cursor-not-allowed" : ""
             }`}
           >

@@ -471,7 +471,12 @@ export default function EcoRecycleLanding() {
       ? gsap.quickTo(service, "rotationX", { duration: 0.85, ease: "power3" })
       : null;
 
-    const move = (event: PointerEvent) => {
+    // Coalesce pointer moves to one update per animation frame; GSAP then
+    // interpolates. Without this, every raw pointermove runs spring work.
+    let frame = 0;
+    let pending: PointerEvent | null = null;
+
+    const applyMove = (event: PointerEvent) => {
       const x = event.clientX / window.innerWidth - 0.5;
       const y = event.clientY / window.innerHeight - 0.5;
       rotateY?.(x * 16);
@@ -479,7 +484,21 @@ export default function EcoRecycleLanding() {
       serviceY?.(x * 10);
       serviceX?.(-y * 7);
     };
+
+    const move = (event: PointerEvent) => {
+      pending = event;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (pending) applyMove(pending);
+        pending = null;
+      });
+    };
+
     const leave = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
+      pending = null;
       rotateY?.(0);
       rotateX?.(0);
       serviceY?.(0);
@@ -489,6 +508,7 @@ export default function EcoRecycleLanding() {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerleave", leave);
     return () => {
+      if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerleave", leave);
     };

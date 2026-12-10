@@ -238,7 +238,7 @@ export function PostCard({
               size={18}
               fill={isLiked ? "currentColor" : "none"}
               strokeWidth={isLiked ? 0 : 2}
-              className="transition-all"
+              className="transition-[color,fill,stroke,stroke-width,transform]"
             />
             <span className="tabular-nums">{likesCount}</span>
           </button>
