@@ -297,6 +297,7 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
   const [starMap, setStarMap] = useState<Record<string, number>>({});
   const [musicOn, setMusicOn] = useState(true);
   const [rewardPoints, setRewardPoints] = useState<number | null>(null);
+  const [rewardAwarded, setRewardAwarded] = useState(false);
   const [rewardPending, setRewardPending] = useState(false);
 
   const colors = BURST_COLORS[game.id] || BURST_COLORS["eco-quiz"];
@@ -363,6 +364,7 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
     setMatchedCount(0);
     setBurst(0);
     setRewardPoints(null);
+    setRewardAwarded(false);
     setRewardPending(false);
     setPhase("playing");
     stopGameMusic();
@@ -385,6 +387,7 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
     setBurst((value) => value + 1);
     setPhase("result");
     setRewardPoints(null);
+    setRewardAwarded(false);
 
     if (earned > 0 && level && user) {
       setRewardPending(true);
@@ -397,7 +400,8 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
         const data = (await response.json()) as { points?: number; awarded?: boolean };
         if (response.ok) {
           setRewardPoints(data.points ?? 0);
-          if (data.awarded) window.dispatchEvent(new Event("w2w:refresh-user"));
+          setRewardAwarded(!!data.awarded);
+          window.dispatchEvent(new Event("w2w:refresh-user"));
         }
       } catch {
         /* reward will be claimed on the next completed run */
@@ -673,10 +677,16 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
             {t("Best score")}: {best?.score ?? score} · {t("Final score")}: {score}
           </p>
           {rewardPending && <span className="quiz-reward is-pending">{t("Processing…")}</span>}
-          {rewardPoints !== null && (
+          {rewardPoints !== null && rewardAwarded && (
             <div className="quiz-reward" role="status">
               <Coins size={17} /> +{rewardPoints.toLocaleString()} {t("points")}
               <small>{t("Game reward")} · {t("History")}</small>
+            </div>
+          )}
+          {rewardPoints !== null && !rewardAwarded && !rewardPending && (
+            <div className="quiz-reward is-claimed" role="status">
+              <Coins size={17} /> {t("Reward already earned")}
+              <small>{t("This level’s points were already added.")}</small>
             </div>
           )}
           <div className="form-actions quiz-result-actions">

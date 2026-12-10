@@ -20,7 +20,10 @@ export async function proxy(request: NextRequest) {
     if (origin && origin !== new URL(allowedOrigin).origin) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
     if (Number(request.headers.get("content-length")) > 8 * 1024 * 1024) return NextResponse.json({ error: "Request too large" }, { status: 413 });
   }
-  if (isPublic(pathname)) return NextResponse.next();
+  // Shared posts must render for logged-out readers and social/OG crawlers.
+  // `/post/<id>/edit` remains private; editing still requires authorization.
+  const isSharedPost = /^\/post\/[^/]+$/.test(pathname);
+  if (isPublic(pathname) || isSharedPost) return NextResponse.next();
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const secret = process.env.JWT_SECRET;
