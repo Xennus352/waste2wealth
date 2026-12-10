@@ -4,7 +4,7 @@ import { jwtVerify } from "jose";
 
 const SESSION_COOKIE = "w2w_session";
 
-const PUBLIC_PATHS = ["/", "/auth", "/api/auth", "/api/health", "/api/telegram/webhook", "/uploads", "/games"];
+const PUBLIC_PATHS = ["/", "/auth", "/api/auth", "/api/health", "/api/og-post", "/api/telegram/webhook", "/uploads", "/games"];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some(

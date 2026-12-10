@@ -1,10 +1,6 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import sharp from "sharp";
 import { notFound } from "next/navigation";
 import PostClient from "./PostClient";
 import { getCollection } from "@/lib/mongodb";
-import { readImage } from "@/lib/storage";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { htmlToSingleLine, normalizeRichTextHtml } from "@/lib/html";
 
@@ -59,38 +55,21 @@ function baseUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
 }
 
-async function imageDimensions(rawImage: string): Promise<{ width?: number; height?: number }> {
-  try {
-    let bytes: Buffer | null = null;
-    if (rawImage.startsWith("/uploads/")) {
-      const stored = await readImage(rawImage.slice("/uploads/".length));
-      bytes = stored?.bytes || null;
-    } else if (rawImage.startsWith("/")) {
-      const publicFile = path.join(process.cwd(), "public", rawImage.replace(/^\/+/, ""));
-      bytes = await readFile(publicFile);
-    }
-    if (!bytes) return {};
-    const meta = await sharp(bytes).metadata();
-    return meta.width && meta.height ? { width: meta.width, height: meta.height } : {};
-  } catch {
-    return {};
-  }
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const post = await getPostDoc(id);
   if (!post) return { title: "Post not found" };
 
   const images = Array.isArray(post.image_url) ? post.image_url : [];
-  const rawImage = images[0] || "/og-fallback.webp";
-  const ogImage = rawImage.startsWith("/")
-    ? `${baseUrl()}${rawImage}`
-    : rawImage || `${baseUrl()}/og-fallback.webp`;
+  const rawImage = typeof images[0] === "string" ? images[0] : "/og-fallback.webp";
+  const externalImage = /^https?:\/\//i.test(rawImage);
+  const ogImage = externalImage ? rawImage : `${baseUrl()}/api/og-post/${id}`;
   const plainText = htmlToSingleLine(post.description || "", 200);
   const title = plainText.slice(0, 100) || "Waste2Wealth post";
   const description = plainText.slice(0, 200);
-  const dimensions = await imageDimensions(rawImage);
+  const imageMeta = externalImage
+    ? {}
+    : { width: 1200, height: 630, type: "image/jpeg", secureUrl: ogImage };
 
   return {
     title,
@@ -100,10 +79,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       description,
       url: `${baseUrl()}/post/${id}`,
       siteName: "Waste2Wealth",
-      images: [{ url: ogImage, ...dimensions, alt: title }],
+      images: [{ url: ogImage, ...imageMeta, alt: title }],
       type: "article",
     },
-    twitter: { card: "summary_large_image", title, description, images: [ogImage] },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [{ url: ogImage, alt: title, ...imageMeta }],
+    },
   };
 }
 
