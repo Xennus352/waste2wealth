@@ -6736,6 +6736,46 @@ html[lang="my"] .quiz-prompt {
   }
 }
 
+/* Phones: keep hero text perfectly still and steady.
+   Gradient text gains a static colour and loses its sweep, and the entrance
+   blur is dropped, so nothing flickers while the page scrolls. */
+@media (max-width: 767px) {
+  .landing .hero-title em,
+  .hero-title em,
+  .hero-title-my em {
+    animation: none;
+    background-position: 35% 50%;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero-title,
+  .hero-title-my,
+  .hero-badge,
+  .hero-proof,
+  .hero-actions {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  .hero-title-my em {
+    display: inline-block;
+    white-space: normal;
+  }
+
+  .hero-badge i {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .hero-title em,
+  .hero-title em,
+  .hero-title-my em {
+    animation: none !important;
+  }
+}
+
 /* Keep small phones from squeezing the top bar */
 @media (max-width: 479px) {
   .app-topbar .balance-chip {

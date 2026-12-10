@@ -26,6 +26,10 @@ import ThreeDBottleViewer from "@/components/ThreeDBottleViewer";
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Mobile browsers resize the viewport as the address bar hides; ignoring that
+// resize stops the hero scroll animation from jumping and flickering.
+ScrollTrigger.config({ ignoreMobileResize: true });
+
 function Counter({
   value,
   decimals = 0,
@@ -111,14 +115,16 @@ export default function EcoRecycleLanding() {
 
     if (!animations || prefersReduced) return;
 
+    const isPhone = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+
     const ctx = gsap.context(() => {
       gsap.fromTo(
         ".hero-badge, .hero-title, .hero-sub, .hero-actions, .hero-proof",
-        { opacity: 0, y: 34, filter: "blur(10px)" },
+        { opacity: 0, y: isPhone ? 12 : 34, filter: isPhone ? "none" : "blur(10px)" },
         {
           opacity: 1,
           y: 0,
-          filter: "blur(0px)",
+          filter: isPhone ? "none" : "blur(0px)",
           duration: 0.95,
           stagger: 0.09,
           ease: "power3.out",
@@ -141,21 +147,25 @@ export default function EcoRecycleLanding() {
       );
 
       // The opening scene drifts apart as you scroll, like a camera push.
-      gsap
-        .timeline({
-          scrollTrigger: {
-            trigger: ".hero-scene",
-            start: "top top",
-            end: "bottom top",
-            scrub: 0.8,
-          },
-        })
-        .to(".hero-copy-inner", { y: -70, opacity: 0.18, ease: "none" }, 0)
-        .to(".hero-stage", { y: 90, scale: 1.06, ease: "none" }, 0)
-        .to(".hero-scroll", { opacity: 0, ease: "none" }, 0)
-        .to(".hero-collage", { y: 46, scale: 1.04, ease: "none" }, 0)
-        .to(".hero-fluid", { y: -52, ease: "none" }, 0)
-        .to(".hero-grid", { y: -50, ease: "none" }, 0);
+      // Phones keep the hero still: a scrubbed fade under a collapsing
+      // address bar reads as the text shaking and blinking.
+      if (!isPhone) {
+        gsap
+          .timeline({
+            scrollTrigger: {
+              trigger: ".hero-scene",
+              start: "top top",
+              end: "bottom top",
+              scrub: 0.8,
+            },
+          })
+          .to(".hero-copy-inner", { y: -70, opacity: 0.18, ease: "none" }, 0)
+          .to(".hero-stage", { y: 90, scale: 1.06, ease: "none" }, 0)
+          .to(".hero-scroll", { opacity: 0, ease: "none" }, 0)
+          .to(".hero-collage", { y: 46, scale: 1.04, ease: "none" }, 0)
+          .to(".hero-fluid", { y: -52, ease: "none" }, 0)
+          .to(".hero-grid", { y: -50, ease: "none" }, 0);
+      }
 
       // Scroll progress for the full landing-page story.
       gsap.to(".landing-scroll-progress span", {
