@@ -104,8 +104,8 @@
   --ring: 150 65% 24%;
 
   /* ---- Typography ------------------------------------------ */
-  --font-display: var(--font-outfit), "Noto Sans Myanmar", system-ui, sans-serif;
-  --font-text: var(--font-outfit), "Noto Sans Myanmar", system-ui, sans-serif;
+  --font-display: var(--font-outfit), var(--font-myanmar), "Pyidaungsu", "Padauk", "Noto Sans Myanmar", system-ui, sans-serif;
+  --font-text: var(--font-outfit), var(--font-myanmar), "Pyidaungsu", "Padauk", "Noto Sans Myanmar", system-ui, sans-serif;
   --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --display-weight: 600;
   --text-weight: 400;
@@ -650,14 +650,21 @@ h4 { font-size: clamp(1.15rem, 1.9vw, 1.45rem); }
 
 /* ============================================================
    BURMESE TYPOGRAPHY
-   Noto Sans Myanmar needs more leading and no negative tracking.
+   Padauk / Pyidaungsu need more leading and no negative tracking.
    ============================================================ */
 html[lang="my"] body,
 html[lang="my"] input,
 html[lang="my"] textarea,
 html[lang="my"] select,
-html[lang="my"] button {
-  font-family: var(--font-myanmar), "Noto Sans Myanmar", var(--font-text);
+html[lang="my"] button,
+html[lang="my"] h1,
+html[lang="my"] h2,
+html[lang="my"] h3,
+html[lang="my"] h4,
+html[lang="my"] h5,
+html[lang="my"] h6,
+[lang="my"] {
+  font-family: var(--font-myanmar), "Pyidaungsu", "Padauk", "Noto Sans Myanmar", var(--font-text);
   letter-spacing: 0;
 }
 

@@ -27,7 +27,7 @@ interface Product {
 const MATERIALS = ["Paper", "Plastic", "Wood", "Metal", "Glass", "Tire", "Other"];
 
 export default function Market() {
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const [query, setQuery] = useState("");
   const [material, setMaterial] = useState("");
   const [sort, setSort] = useState("latest");
@@ -115,9 +115,17 @@ export default function Market() {
           <span className="market-recycle-leaf market-recycle-leaf-b" />
         </div>
         <div className="market-notice-copy">
-          <h2 lang="my">ပြန်လည်အသုံးချခြင်းဖြင့် ပိုမိုကောင်းမွန်သောအနာဂတ်ကို တည်ဆောက်ကြစို့</h2>
+          <h2 lang={language}>
+            {language === "my"
+              ? "ပြန်လည်အသုံးချခြင်းဖြင့် ပိုမိုကောင်းမွန်သော အနာဂတ်ကို တည်ဆောက်ကြစို့"
+              : "Build a better future through recycling"}
+          </h2>
           <span className="market-notice-rule" aria-hidden="true" />
-          <p lang="my">စွန့်ပစ်ပစ္စည်းမှ ဝင်ငွေဆီသို့</p>
+          <p lang={language}>
+            {language === "my"
+              ? "စွန့်ပစ်ပစ္စည်းမှ ဝင်ငွေဆီသို့"
+              : "From waste to income"}
+          </p>
         </div>
         <MarketNotice3D />
       </div>

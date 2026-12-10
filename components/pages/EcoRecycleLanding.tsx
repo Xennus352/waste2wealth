@@ -96,7 +96,7 @@ function Counter({
 
 export default function EcoRecycleLanding() {
   const router = useRouter();
-  const { t, animations } = usePreferences();
+  const { t, language, animations } = usePreferences();
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const serviceRef = useRef<HTMLDivElement>(null);
@@ -578,9 +578,17 @@ export default function EcoRecycleLanding() {
             </span>
 
             <h1 className="hero-title" id="hero-title">
-              {t("Turn waste into")}
-              <br />
-              <em>{t("wealth")}.</em>
+              {language === "my" ? (
+                <span className="hero-title-my">
+                  ပြန်လည်အသုံးချ <em>ပိုမိုတန်ဖိုးရ</em>
+                </span>
+              ) : (
+                <>
+                  {t("Turn waste into")}
+                  <br />
+                  <em>{t("wealth")}.</em>
+                </>
+              )}
             </h1>
 
             <div className="hero-actions">
@@ -813,9 +821,19 @@ export default function EcoRecycleLanding() {
 
             <blockquote
               className="philosophy-quote"
-              lang="my"
+              lang={language}
               id="philosophy-title"
             >
+              {language !== "my" && (
+                <>
+                  <span className="philosophy-line">A better future,</span>
+                  <span className="philosophy-line">
+                    <span className="philosophy-highlight">built by recycling.</span>
+                  </span>
+                </>
+              )}
+              {language === "my" && (
+                <>
               <span className="philosophy-line">
                 ပြန်လည်အသုံးချခြင်းဖြင့် ပိုမိုကောင်းမွန်သော
               </span>
@@ -840,6 +858,8 @@ export default function EcoRecycleLanding() {
                 </span>{" "}
                 တည်ဆောက်ကြစို့။
               </span>
+                </>
+              )}
             </blockquote>
 
             <p className="philosophy-meaning">

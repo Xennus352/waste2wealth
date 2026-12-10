@@ -95,7 +95,7 @@ export function PostCard({
   if (!post) {
     return (
       <article className="card p-6 text-center">
-        <p className="text-ink-subtle">No post data available.</p>
+        <p className="text-ink-subtle">{t("No post data available.")}</p>
       </article>
     );
   }

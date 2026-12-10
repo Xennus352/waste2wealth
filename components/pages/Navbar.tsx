@@ -82,7 +82,13 @@ export default function Navbar() {
   const activeAdmin = pathname.split("/")[2] || "overview";
   const current = inAdmin
     ? adminSections.find((item) => item.id === activeAdmin)?.label || "Overview"
-    : links.find((link) => link.href === pathname)?.label || "Community";
+    : [...links]
+        .sort((a, b) => b.href.length - a.href.length)
+        .find((link) =>
+          link.href === "/"
+            ? pathname === "/"
+            : pathname === link.href || pathname.startsWith(`${link.href}/`),
+        )?.label || "Community";
   return (
     <>
       <a href="#main-content" className="skip-link">

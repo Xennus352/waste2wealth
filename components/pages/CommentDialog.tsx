@@ -147,7 +147,7 @@ export const CommentDialog = ({
             }`}
                 >
                   <div className="flex justify-between items-center mb-1 text-sm font-semibold">
-                    <span>{isMine ? "You" : c?.profiles?.display_name}</span>
+                    <span>{isMine ? t("You") : c?.profiles?.display_name}</span>
                     <span className="text-xs indent-11 text-gray-500 dark:text-gray-400">
                       {TimeFormatter(createdAt)}
                     </span>
@@ -160,7 +160,7 @@ export const CommentDialog = ({
                         handleDeleteComment(c.id);
                       }}
                       className="absolute top-0 -right-1 text-xs text-red-600 hover:text-red-400"
-                      title="Delete comment"
+                      title={t("Delete comment")}
                     >
                       <X />
                     </button>

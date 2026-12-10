@@ -1,7 +1,7 @@
 import AppMotion from "@/components/AppMotion";
 import DecemberEffect from "@/components/DecemberEffect";
 import type { Metadata } from "next";
-import { Noto_Sans_Myanmar, Outfit } from "next/font/google";
+import { Outfit, Padauk } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import "./legacy.css";
@@ -30,9 +30,9 @@ const outfit = Outfit({
   display: "swap",
 });
 
-const myanmar = Noto_Sans_Myanmar({
+const myanmar = Padauk({
   subsets: ["myanmar"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "700"],
   variable: "--font-myanmar",
   display: "swap",
 });

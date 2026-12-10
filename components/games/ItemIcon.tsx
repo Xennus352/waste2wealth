@@ -50,22 +50,23 @@ const LABEL_TO_KIND: Record<string, ItemIconKind> = {
 export function itemIconKind(label: string): ItemIconKind {
   const key = label.trim().toLowerCase();
   if (LABEL_TO_KIND[key]) return LABEL_TO_KIND[key];
-  if (key.includes("newspaper") || key.includes("သတင်း")) return "newspaper";
-  if (key.includes("apple") || key.includes("ခေါက်")) return "apple";
-  if (key.includes("bottle") || key.includes("ပလတ်စတစ်")) return "bottle";
-  if (key.includes("bread") || key.includes("အာလူး")) return "bread";
-  if (key.includes("cardboard") || key.includes("ကောက်တုံး")) return "cardboard";
-  if (key.includes("wrapper") || key.includes("အိတ်")) return "wrapper";
-  if (key.includes("jar") || key.includes("ဖန်")) return "jar";
-  if (key.includes("coffee") || key.includes("ကောက်မှုန့်")) return "coffee";
-  if (key.includes("pizza")) return "pizza";
-  if (key.includes("batter") || key.includes("မီးကိုယ်")) return "battery";
-  if (key.includes("straw") || key.includes("တောင်း")) return "straw";
-  if (key.includes("foam") || key.includes("styro")) return "foam";
-  if (key.includes("banana") || key.includes("ငါးကနံ့")) return "banana";
-  if (key.includes("can") || key.includes("သတ္တုကောက်")) return "can";
+  if (key.includes("newspaper") || key.includes("သတင်းစာ")) return "newspaper";
+  if (key.includes("apple") || key.includes("ပန်းသီး")) return "apple";
+  if (key.includes("bag") || key.includes("ပလတ်စတစ်အိတ်")) return "bag";
+  if (key.includes("straw") || key.includes("ပလတ်စတစ်ပိုက်")) return "straw";
+  if (key.includes("wrapper") || key.includes("ထုပ်ပိုး")) return "wrapper";
+  if (key.includes("bottle") || key.includes("ရေသန့်ဗူး") || key.includes("ပလတ်စတစ်ဗူး")) return "bottle";
+  if (key.includes("bread") || key.includes("ပေါင်မုန့်")) return "bread";
+  if (key.includes("cardboard") || key.includes("ကတ်ထူ")) return "cardboard";
+  if (key.includes("jar") || key.includes("ဖန်ပုလင်း")) return "jar";
+  if (key.includes("coffee") || key.includes("ကော်ဖီ")) return "coffee";
+  if (key.includes("pizza") || key.includes("ပီဇာ")) return "pizza";
+  if (key.includes("batter") || key.includes("ဓာတ်ခဲ")) return "battery";
+  if (key.includes("foam") || key.includes("styro") || key.includes("ဖော့")) return "foam";
+  if (key.includes("banana") || key.includes("ငှက်ပျော")) return "banana";
+  if (key.includes("can") || key.includes("သံဗူး") || key.includes("အလူမီနီယမ်")) return "can";
   if (key.includes("egg") || key.includes("ကြက်ဥ")) return "egg";
-  if (key.includes("bulb")) return "bulb";
+  if (key.includes("bulb") || key.includes("မီးသီး")) return "bulb";
   if (key.includes("peel")) return "peel";
   return "leaf";
 }
