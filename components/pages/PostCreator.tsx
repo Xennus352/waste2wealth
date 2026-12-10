@@ -8,6 +8,7 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { usePreferences } from "@/context/PreferencesContext";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
+import Stack from "@/components/ui/Stack";
 import { htmlHasText } from "@/lib/html";
 import {
   POST_MATERIALS,
@@ -247,39 +248,44 @@ export function PostCreator({
 
         {totalImages > 0 && (
           <div className="composer-previews">
-            {existingImages.map((url, index) => (
-              <div className="composer-preview" key={`${url}-${index}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt={`${t("Selected photo")} ${index + 1}`} />
-                <button
-                  type="button"
-                  className="composer-preview-remove"
-                  onClick={() => removeExistingImage(url)}
-                  aria-label={t("Remove image")}
-                  disabled={loading}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ))}
-            {media.map((item, index) => (
-              <div className="composer-preview" key={item.preview}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.preview}
-                  alt={`${t("Selected photo")} ${existingImages.length + index + 1}`}
-                />
-                <button
-                  type="button"
-                  className="composer-preview-remove"
-                  onClick={() => removeMedia(index)}
-                  aria-label={t("Remove image")}
-                  disabled={loading}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ))}
+            <div className="composer-stack-canvas">
+              <Stack
+                layout="fan"
+                sendToBackOnClick
+                cards={[
+                  ...existingImages.map((url, index) => ({
+                    key: `${url}-${index}`,
+                    src: url,
+                    alt: `${t("Selected photo")} ${index + 1}`,
+                    remove: () => removeExistingImage(url),
+                  })),
+                  ...media.map((item, index) => ({
+                    key: item.preview,
+                    src: item.preview,
+                    alt: `${t("Selected photo")} ${existingImages.length + index + 1}`,
+                    remove: () => removeMedia(index),
+                  })),
+                ].map((photo) => (
+                  <div className="composer-stack-card" key={photo.key}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.src} alt={photo.alt} draggable={false} />
+                    <button
+                      type="button"
+                      className="composer-stack-remove"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        photo.remove();
+                      }}
+                      aria-label={t("Remove image")}
+                      disabled={loading}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              />
+            </div>
             {totalImages < MAX_IMAGES && (
               <button
                 type="button"
