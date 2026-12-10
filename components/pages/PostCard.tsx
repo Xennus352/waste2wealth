@@ -15,6 +15,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CommentDialog } from "./CommentDialog";
 import PostOwnerActions from "./PostOwnerActions";
 import ShareButton from "./ShareButton";
+import CardSwap from "@/components/ui/CardSwap";
 
 export function PostCard({
   post,
@@ -194,20 +195,31 @@ export function PostCard({
           )}
 
           {hasImages && (
-            <div
-              className={`social-post-images mt-4 ${post.image_url.length > 1 ? "grid grid-cols-2 gap-3" : ""}`}
-            >
-              {post.image_url.map((image, index) => (
-                <Link href={`/post/${post.id}`} key={image} className="block rounded-xl overflow-hidden aspect-video">
-                  <img
-                    src={image}
-                    alt={`${imageAlt} · ${index + 1}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                  />
-                </Link>
-              ))}
+            <div className="post-card-swap mt-4">
+              <CardSwap
+                items={post.image_url.map((image, index) => ({
+                  image,
+                  alt: `${imageAlt} · ${index + 1}`,
+                }))}
+                width={420}
+                height={300}
+                cardDistance={60}
+                verticalDistance={70}
+                depth={90}
+                skewAmount={6}
+                visibleCards={Math.max(1, Math.min(post.image_url.length, 4))}
+                cardRadius={18}
+                delay={4000}
+                speed={1}
+                bounce={0.35}
+                parallax={0.5}
+                hoverSpread={0.12}
+                dim={0.5}
+                autoplay
+                pauseOnHover
+                draggable
+                onCardClick={() => router.push(`/post/${post.id}`)}
+              />
             </div>
           )}
         </div>
