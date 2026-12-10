@@ -10693,3 +10693,54 @@ html[data-motion="off"] .admin-loading-shimmer { animation: none; }
 }
 
 html[data-motion="off"] .auth-cute-card { animation: none; }
+
+/* Buy Points — distinct Telegram connection */
+.connect-telegram-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #229ed9 55%, var(--line));
+  color: #fff;
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.22), transparent 45%),
+    linear-gradient(135deg, #2aabee, #229ed9);
+  box-shadow: 0 12px 28px -16px rgba(34, 158, 217, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.connect-telegram-button:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 32px -16px rgba(34, 158, 217, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.connect-telegram-button:focus-visible { outline: 3px solid color-mix(in srgb, #2aabee 28%, transparent); outline-offset: 3px; }
+
+.connect-telegram-icon {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 560px) {
+  .connect-telegram-button { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connect-telegram-button { transition: none; }
+  .connect-telegram-button:hover { transform: none; }
+}
+
+html[data-motion="off"] .connect-telegram-button { transition: none; }
+html[data-motion="off"] .connect-telegram-button:hover { transform: none; }

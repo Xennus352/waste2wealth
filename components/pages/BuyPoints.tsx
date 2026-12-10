@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileImage,
   LoaderCircle,
+  Send,
   Sparkles,
   Upload,
 } from "lucide-react";
@@ -183,8 +184,15 @@ export default function BuyPoints() {
             : t("You can submit your receipt here without connecting Telegram")}
         </span>
         {(data?.url || data?.botUrl) && (
-          <a className="buy-textbtn" href={data.url || data.botUrl || undefined} target="_blank" rel="noopener noreferrer">
-            {data.linked ? t("Open bot") : t("Connect Telegram")}<ExternalLink size={14} aria-hidden="true" />
+          <a
+            className={data.linked ? "buy-textbtn" : "connect-telegram-button"}
+            href={data.url || data.botUrl || undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {!data.linked && <span className="connect-telegram-icon" aria-hidden="true"><Send size={15} /></span>}
+            <span>{data.linked ? t("Open bot") : t("Connect Telegram")}</span>
+            <ExternalLink size={14} aria-hidden="true" />
           </a>
         )}
       </div>
