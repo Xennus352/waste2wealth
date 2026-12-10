@@ -1,5 +1,6 @@
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { getCollection } from "@/lib/mongodb";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -12,10 +13,38 @@ const MIME_EXTENSIONS: Record<string, string> = {
   "image/avif": "avif",
 };
 
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+};
+
+export type StoredImage = { bytes: Buffer; contentType: string };
+
+type ImageDoc = {
+  _id: string;
+  contentType: string;
+  size: number;
+  data: string;
+  created_at: string;
+};
+
 export function uploadDir(): string {
   return path.resolve(process.env.UPLOAD_DIR || path.join(process.cwd(), "public", "uploads"));
 }
 
+async function images() {
+  return getCollection<ImageDoc>("uploads");
+}
+
+/**
+ * Uploaded files live in MongoDB, not on the container disk: Railway replaces
+ * the container on every deploy, so files written to the filesystem vanish and
+ * every saved photo would 404 afterwards. A local copy is still written when
+ * the directory is writable, so development stays fast.
+ */
 export async function saveImage(input: {
   fileData: string;
   fileName?: string;
@@ -41,16 +70,55 @@ export async function saveImage(input: {
 
   const original = path.basename(input.fileName || "image").replace(/[^a-zA-Z0-9._-]/g, "_");
   const storedName = `${crypto.randomUUID()}-${original.replace(/\.[^.]+$/, "")}.${ext}`;
-  const dir = uploadDir();
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, storedName), buffer, { flag: "wx" });
+
+  await (await images()).insertOne({
+    _id: storedName,
+    contentType: mime || MIME_BY_EXTENSION[ext],
+    size: buffer.length,
+    data: buffer.toString("base64"),
+    created_at: new Date().toISOString(),
+  });
+
+  try {
+    const dir = uploadDir();
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, storedName), buffer, { flag: "wx" });
+  } catch {
+    // The database copy is the durable one; a disk cache miss is harmless.
+  }
+
   return `/uploads/${storedName}`;
+}
+
+export function isStoredName(name: string): boolean {
+  return /^[a-zA-Z0-9._-]+$/.test(name) && Boolean(MIME_BY_EXTENSION[name.split(".").pop() || ""]);
+}
+
+export async function readImage(name: string): Promise<StoredImage | null> {
+  if (!isStoredName(name)) return null;
+
+  try {
+    const bytes = await readFile(path.join(uploadDir(), name));
+    const contentType = MIME_BY_EXTENSION[name.split(".").pop() || ""] || "application/octet-stream";
+    return { bytes, contentType };
+  } catch {
+    // Fall through to the database copy.
+  }
+
+  const doc = await (await images()).findOne({ _id: name }, { projection: { data: 1, contentType: 1 } });
+  if (!doc?.data) return null;
+  return {
+    bytes: Buffer.from(doc.data, "base64"),
+    contentType: doc.contentType || MIME_BY_EXTENSION[name.split(".").pop() || ""] || "application/octet-stream",
+  };
 }
 
 export async function deleteImage(url: string): Promise<void> {
   if (!url.startsWith("/uploads/")) return;
   const name = path.basename(url);
-  if (!/^[a-zA-Z0-9._-]+$/.test(name)) return;
+  if (!isStoredName(name)) return;
+
+  await (await images()).deleteOne({ _id: name }).catch(() => undefined);
   try {
     await unlink(path.join(uploadDir(), name));
   } catch (error) {
