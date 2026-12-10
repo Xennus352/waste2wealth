@@ -16,6 +16,21 @@ const tabs = [
   { id: "buy", label: "Buy points", icon: Coins },
 ];
 
+function slugifyMember(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 24);
+}
+
+function memberIdentityNumber(id: string): number {
+  let hash = 0;
+  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return 1000 + (hash % 9000);
+}
+
 const steps = [
   { title: "Share your user ID", body: "Other members can use your ID to send you points." },
   { title: "Send points to a member", body: "Enter their member ID and the amount, then confirm." },
@@ -27,6 +42,15 @@ export default function PointsPage() {
   const { t } = usePreferences();
   const [active, setActive] = useState("transfer");
   const [copied, setCopied] = useState(false);
+
+  const memberName = user?.full_name?.trim() || user?.email?.split("@")[0]?.trim() || "";
+  const username = slugifyMember(user?.email?.split("@")[0] || memberName) || "member";
+  const identityNumber = user ? memberIdentityNumber(user.id) : null;
+  const nameSlug = slugifyMember(memberName) || username;
+  const combinationName = user && identityNumber
+    ? `${nameSlug}.${username}.${identityNumber}`.replace(/\.{2,}/g, ".")
+    : "";
+  const memberDisplayName = memberName || t("Member");
 
   const copyId = async () => {
     if (!user) return;
@@ -56,10 +80,15 @@ export default function PointsPage() {
           <p className="points-summary-label"><Wallet size={15} />{t("Available balance")}</p>
           <p className="points-summary-value">{(user?.points || 0).toLocaleString()}<small>{t("points")}</small></p>
         </div>
-        <div className="points-summary-id">
-          <span>{t("Your member ID")}</span>
-          <div className="points-id-line">
-            <code title={user?.id || undefined}>{user?.id || "—"}</code>
+        <div className="points-summary-id member-identity-card">
+          <span>{t("Your member name")}</span>
+          <strong className="member-identity-name">{memberDisplayName}</strong>
+          <div className="member-identity-combo" aria-label={t("Member combination name")}>
+            <span>{user ? `@${username}` : "—"}</span>
+            <span>{user ? `#${identityNumber}` : "—"}</span>
+            <strong>{combinationName || "—"}</strong>
+          </div>
+          <div className="points-id-line member-identity-actions">
             <button type="button" className="points-copy" onClick={copyId} disabled={!user} aria-label={t("Copy member ID")} title={t("Copy member ID")}>
               {copied ? <Check size={15} /> : <Copy size={15} />}
             </button>

@@ -24,5 +24,54 @@ export default function OrderLists({ userId }: { userId: string }) {
     try { const res = await fetch(`/api/order-confirm/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); toast.success(t("Changes saved.")); window.dispatchEvent(new Event("w2w:refresh-user")); setRecords(previous => previous.map(item => item.id === id ? { ...item, status: action } : item)); }
     catch (cause) { toast.error(cause instanceof Error ? cause.message : t("Connection error. Please try again.")); } finally { setPending(null); }
   };
-  return <div><div className="grid gap-4">{records.map(order => <article key={order.id} className="order-item animated-record"><div className="flex gap-4 items-start">{order.product?.photo && <img src={order.product.photo} alt="" className="w-20 h-20 rounded-lg object-cover" />}<div className="min-w-0 flex-1"><h3 className="font-medium">{order.product?.title || t("Product unavailable")}{order.is_demo && <span className="demo-badge ml-2">{t("Demo")}</span>}</h3><p className="text-sm text-muted-foreground mt-1">{t("Quantity")}: {order.quantity} · {t("Total")}: {order.total_price} {t("points")}</p><span className="inline-block text-xs text-eco-primary bg-eco-primarySoft rounded px-2 py-1 mt-2">{t(order.status)}</span></div></div>{order.status === "pending" && <div className="form-actions mt-4">{order.user_id !== userId && <button disabled={pending !== null} className="app-button" onClick={() => handleAction(order.id, "confirmed")}>{t("Confirm order")}</button>}<button disabled={pending !== null} className="app-button secondary" onClick={() => handleAction(order.id, "canceled")}>{t("Cancel order")}</button></div>}</article>)}</div>{!loading && !error && !records.length && <div className="empty-state"><Package size={32} /><h3>{t("No orders yet")}</h3></div>}<InfiniteLoader loading={loading} error={error} hasMore={hasMore} onLoadMore={error && !records.length ? reload : loadMore} /></div>;
+  return (
+    <div className="my-orders-panel">
+      <div className="orders-list">
+        {records.map(order => (
+          <article key={order.id} className="order-item order-card animated-record">
+            <div className="order-card-media">
+              {order.product?.photo ? (
+                <img src={order.product.photo} alt="" loading="lazy" decoding="async" />
+              ) : (
+                <Package size={28} strokeWidth={1.5} />
+              )}
+            </div>
+            <div className="order-card-body">
+              <div className="order-card-topline">
+                <span className="order-status" data-status={order.status}>{t(order.status)}</span>
+                {order.is_demo && <span className="demo-badge">{t("Demo")}</span>}
+              </div>
+              <h3 className="order-card-title">{order.product?.title || t("Product unavailable")}</h3>
+              {order.product?.description && (
+                <p className="order-card-description">{order.product.description}</p>
+              )}
+              <div className="order-card-metrics">
+                <span><small>{t("Quantity")}</small><strong>{order.quantity}</strong></span>
+                <span><small>{t("Total")}</small><strong>{Number(order.total_price).toLocaleString()} {t("points")}</strong></span>
+              </div>
+              {order.status === "pending" && (
+                <div className="form-actions order-card-actions">
+                  {order.user_id !== userId && (
+                    <button disabled={pending !== null} className="app-button" onClick={() => handleAction(order.id, "confirmed")}>
+                      {t("Confirm order")}
+                    </button>
+                  )}
+                  <button disabled={pending !== null} className="app-button secondary" onClick={() => handleAction(order.id, "canceled")}>
+                    {t("Cancel order")}
+                  </button>
+                </div>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+      {!loading && !error && !records.length && (
+        <div className="empty-state">
+          <Package size={32} />
+          <h3>{t("No orders yet")}</h3>
+        </div>
+      )}
+      <InfiniteLoader loading={loading} error={error} hasMore={hasMore} onLoadMore={error && !records.length ? reload : loadMore} />
+    </div>
+  );
 }

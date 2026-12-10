@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ApiError, fail, handleApiError, requireUser } from "@/lib/api";
 import { getCollection, newId, withTransaction } from "@/lib/mongodb";
 import { getQuizGameById, getQuizLevelById } from "@/lib/quiz-content";
+import { getQuizGameEnabled } from "@/lib/app-settings";
 
 // Points scale with level difficulty; stars are a small completion bonus.
 const DIFFICULTY_POINTS: Record<1 | 2 | 3, number> = { 1: 8, 2: 16, 3: 28 };
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
     if (!game || !level || !Number.isInteger(stars) || stars < 0 || stars > 3) {
       return fail("Invalid game result.", 400);
     }
+    if (!(await getQuizGameEnabled(game.id))) return fail("Game disabled.", 403);
 
     const key = `${user.id}:${gameId}:${levelId}`;
     const points = DIFFICULTY_POINTS[level.difficulty] + stars * 4;

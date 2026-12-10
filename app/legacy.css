@@ -24,9 +24,20 @@
 .eco-note a { position: absolute; right: 16px; top: 20px; }
 .sidebar-user { display: flex; align-items: center; gap: 10px; padding: 24px 8px 0; min-width: 0; }
 .user-initial { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; background: var(--eco-soft); color: var(--eco-primary); font-size: 19px; }
-.sidebar-user > span:nth-child(2) { min-width: 0; flex: 1; }
-.sidebar-user strong { display: block; font-weight: 500; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-user small { color: var(--muted-ink); font-size: 14.5px; }
+.sidebar-user > span:nth-child(2) { min-width: 0; flex: 1; overflow: hidden; }
+.sidebar-user strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-weight: 500;
+  font-size: 14.5px;
+  line-height: 1.4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  white-space: normal;
+}
+.sidebar-user small { color: var(--muted-ink); font-size: 12.5px; line-height: 1.4; }
 .app-topbar { margin-left: 248px; height: 81px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 40px; gap: 16px; background: var(--surface); }
 .topbar-title, .topbar-actions { display: flex; align-items: center; gap: 16px; }
 .topbar-title { font-size: 15.5px; color: var(--muted-ink); }

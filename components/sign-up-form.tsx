@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ArrowRight, Leaf, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -58,14 +59,15 @@ export function SignUpForm({
   };
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">{t("Sign up")}</CardTitle>
-          <CardDescription>{t("Create a new account")}</CardDescription>
+    <div className={cn("flex flex-col gap-6 auth-cute", className)} {...props}>
+      <Card className="auth-cute-card">
+        <CardHeader className="auth-cute-header">
+          <span className="auth-cute-badge" aria-hidden="true"><Sparkles size={15} /></span>
+          <CardTitle className="auth-cute-title">{t("Sign up")}</CardTitle>
+          <CardDescription className="auth-cute-description">{t("Create a new account")}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSignUp}>
+        <CardContent className="auth-cute-content">
+          <form onSubmit={handleSignUp} className="auth-cute-form">
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="email">{t("Email")}</Label>
@@ -74,6 +76,7 @@ export function SignUpForm({
                   type="email"
                   placeholder="m@example.com"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -86,6 +89,8 @@ export function SignUpForm({
                   id="password"
                   type="password"
                   required
+                  minLength={8}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -98,18 +103,22 @@ export function SignUpForm({
                   id="repeat-password"
                   type="password"
                   required
+                  minLength={8}
+                  autoComplete="new-password"
                   value={repeatPassword}
                   onChange={(e) => setRepeatPassword(e.target.value)}
                 />
               </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              {error && <p className="auth-cute-error" role="alert">{error}</p>}
+              <Button type="submit" className="w-full auth-cute-submit" disabled={isLoading}>
+                <Leaf size={16} />
                 {isLoading ? t("Creating an account...") : t("Sign up")}
+                <ArrowRight size={16} />
               </Button>
             </div>
-            <div className="mt-4 text-center text-sm">
+            <div className="auth-cute-footer">
               {t("Already have an account?")}{" "}
-              <Link href="/auth/login" className="underline underline-offset-4">
+              <Link href="/auth/login" className="auth-cute-link">
                 {t("Login")}
               </Link>
             </div>

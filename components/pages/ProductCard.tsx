@@ -148,9 +148,9 @@ export default function ProductCard({
             <h3 className="product-market-title">{title}</h3>
             <p className="product-market-desc">{htmlToText(description || "")}</p>
             <div className="product-market-meta">
-              <span className="product-market-price"><Coins size={14} /> {price.toLocaleString()} {t("points")} / item</span>
-              <span className="product-market-stock">{t("Stock")}: <strong>{quality}</strong></span>
-              <span className="product-market-total">{t("Total")}: <strong>{Number(price).toFixed(2)}</strong></span>
+              <span className="product-market-price"><Coins size={14} /> <strong>{price.toLocaleString()}</strong> <small>{t("points")} / item</small></span>
+              <span className="product-market-stock"><small>{t("Stock")}</small><strong>{quality}</strong></span>
+              <span className="product-market-total"><small>{t("Total")}</small><strong>{Number(price).toLocaleString(undefined, { maximumFractionDigits: 2 })} {t("points")}</strong></span>
             </div>
             <button
               type="button"

@@ -32,6 +32,9 @@ export default function Navbar() {
   const { t, language, setLanguage, animations, setAnimations } =
     usePreferences();
   const [open, setOpen] = useState(false);
+  const sidebarUserName =
+    user?.user_metadata?.full_name || user?.full_name || t("Member");
+  const sidebarInitial = (user?.user_metadata?.full_name || user?.full_name || "W").charAt(0);
   useEffect(() => {
     if (!open) return;
     const sidebar = document.querySelector<HTMLElement>(".app-sidebar");
@@ -209,20 +212,12 @@ export default function Navbar() {
               <Link
                 href={user ? "/profile" : "/auth/login"}
                 className="sidebar-user"
+                title={sidebarUserName}
+                aria-label={`${sidebarUserName} · ${user ? t("Edit profile") : t("Sign in")}`}
               >
-                <span className="user-initial">
-                  {(
-                    user?.user_metadata?.full_name ||
-                    user?.full_name ||
-                    "W"
-                  ).charAt(0)}
-                </span>
+                <span className="user-initial">{sidebarInitial}</span>
                 <span>
-                  <strong>
-                    {user?.user_metadata?.full_name ||
-                      user?.full_name ||
-                      t("Member")}
-                  </strong>
+                  <strong title={sidebarUserName}>{sidebarUserName}</strong>
                   <small>{user ? t("Edit profile") : t("Sign in")}</small>
                 </span>
                 <ChevronRight size={16} />
@@ -262,7 +257,8 @@ export default function Navbar() {
               aria-label={t("Assistance")}
               title={t("Assistance")}
             >
-              <MessageCircleQuestion size={19} />
+              <MessageCircleQuestion size={18} />
+              <span className="ai-assistance-label">{t("Assistance")}</span>
             </Link>
           )}
           {!inAdmin && (

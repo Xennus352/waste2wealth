@@ -1,4 +1,5 @@
 "use client";
+import { ImagePlus, Sparkles, X } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useRef, useState } from "react";
 import axios from "axios";
@@ -117,77 +118,100 @@ export default function CreateProductForm() {
   };
 
   return (
-    <form className="app-form" onSubmit={e => { e.preventDefault(); void handleSubmit(); }}>
-      <h3 className="text-2xl font-bold mb-4 text-eco-textDark">
-        {t("Post a recycled product")}
-      </h3>
-
-      <div className="grid gap-4">
-        <input
-          type="text"
-          aria-label={t("Product title")} placeholder={t("Product title")}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full border border-[#A5D6A7] px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#66BB6A]"
-        />
-
-        <textarea
-          aria-label={t("Description")} placeholder={t("Description")}
-          rows={3}
-          value={description}
-          onChange={(e) => {
-            setDescription(e.target.value);
-            // Auto-resize
-            const target = e.target;
-            target.style.height = "auto"; // reset height
-            target.style.height = target.scrollHeight + "px"; // set new height
-          }}
-          className="w-full border border-[#A5D6A7] px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#66BB6A]"
-        />
-
-        <div className="grid grid-cols-2 gap-4">
-          <input
-            type="number" min="0" step="1" required
-            aria-label={t("Price (points)")} placeholder={t("Price (points)")}
-            value={price}
-            onChange={handlePriceChange}
-            className="border border-[#A5D6A7] px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#66BB6A]"
-          />
-
-          <input
-            type="number" min="0" step="1" required
-            aria-label={t("Stock quantity")} placeholder={t("Stock quantity")}
-            value={stock}
-            onChange={handleStockChange}
-            className="border border-[#A5D6A7] px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#66BB6A]"
-          />
-        </div>
-        {/* tags  */}
+    <form
+      className="app-form sell-product-form"
+      onSubmit={e => { e.preventDefault(); void handleSubmit(); }}
+    >
+      <header className="sell-form-intro">
+        <span className="sell-form-icon" aria-hidden="true">
+          <Sparkles size={20} />
+        </span>
         <div>
-          <p className="mb-2 font-medium text-eco-textDark">{t("Tags")}</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="eyebrow">{t("Post Recycled Products")}</p>
+          <h3>{t("Post a recycled product")}</h3>
+          <p>{t("Share something useful, reusable, or upcycled with your community.")}</p>
+        </div>
+      </header>
+
+      <div className="sell-form-card">
+        <section className="sell-form-section sell-form-story">
+          <label className="field-label" htmlFor="product-title">{t("Product title")}</label>
+          <input
+            id="product-title"
+            type="text"
+            aria-label={t("Product title")}
+            placeholder={t("Product title")}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="sell-input"
+            required
+          />
+
+          <label className="field-label" htmlFor="product-description">{t("Description")}</label>
+          <textarea
+            id="product-description"
+            aria-label={t("Description")}
+            placeholder={t("Description")}
+            rows={4}
+            value={description}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              const target = e.target;
+              target.style.height = "auto";
+              target.style.height = `${Math.max(target.scrollHeight, 96)}px`;
+            }}
+            className="sell-textarea"
+            required
+          />
+        </section>
+
+        <section className="sell-form-section sell-form-numbers" aria-label={t("Price (points)")}>
+          <div className="sell-field">
+            <label className="field-label" htmlFor="product-price">{t("Price (points)")}</label>
+            <input
+              id="product-price"
+              type="number" min="0" step="1" required
+              aria-label={t("Price (points)")} placeholder="0"
+              value={price}
+              onChange={handlePriceChange}
+              className="sell-input"
+            />
+          </div>
+          <div className="sell-field">
+            <label className="field-label" htmlFor="product-stock">{t("Stock quantity")}</label>
+            <input
+              id="product-stock"
+              type="number" min="0" step="1" required
+              aria-label={t("Stock quantity")} placeholder="0"
+              value={stock}
+              onChange={handleStockChange}
+              className="sell-input"
+            />
+          </div>
+        </section>
+
+        <section className="sell-form-section">
+          <p className="field-label">{t("Tags")}</p>
+          <div className="sell-tag-list">
             {availableTags.map((tag) => (
               <button
                 key={tag}
                 type="button"
                 onClick={() => toggleTag(tag)}
-                className={`px-3 py-1 rounded-full border ${
-                  tags.includes(tag)
-                    ? "bg-eco-primary text-eco-surface border-eco-primary"
-                    : "border-[#A5D6A7] text-eco-textDark"
-                } transition hover:border-eco-primary`}
+                className={`sell-tag ${tags.includes(tag) ? "is-selected" : ""}`}
+                aria-pressed={tags.includes(tag)}
               >
                 {t(tag)}
               </button>
             ))}
           </div>
-        </div>
-        {/* image upload  */}
-        <div>
-          <p className="mb-2 font-medium text-eco-textDark">{t("Upload image")}</p>
+        </section>
 
+        <section className="sell-form-section sell-photo-section">
+          <p className="field-label">{t("Upload image")}</p>
           <div
-            role="button" tabIndex={0} aria-label={t("Upload image")} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInputRef.current?.click(); } }}
+            role="button" tabIndex={0} aria-label={t("Upload image")}
+            onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInputRef.current?.click(); } }}
             onDragOver={(e) => e.preventDefault()}
             onDragEnter={(e) => e.preventDefault()}
             onDragLeave={(e) => e.preventDefault()}
@@ -195,61 +219,51 @@ export default function CreateProductForm() {
               e.preventDefault();
               const file = e.dataTransfer.files[0];
               if (!file) return;
-
               const reader = new FileReader();
               reader.onloadend = () => setImageBase64(reader.result as string);
               reader.readAsDataURL(file);
             }}
-            className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-[#A5D6A7] rounded-lg hover:border-[#66BB6A] hover:bg-eco-background transition relative cursor-pointer"
+            className="sell-photo-drop"
             onClick={() => fileInputRef.current?.click()}
           >
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 const reader = new FileReader();
-                reader.onloadend = () =>
-                  setImageBase64(reader.result as string);
+                reader.onloadend = () => setImageBase64(reader.result as string);
                 reader.readAsDataURL(file);
               }}
               className="hidden"
             />
 
             {imageBase64 ? (
-              <div className="relative w-full h-full flex items-center justify-center">
-                <img
-                  src={imageBase64}
-                  alt="Preview"
-                  className="max-h-40 object-contain rounded-lg"
-                />
+              <div className="sell-photo-preview">
+                <img src={imageBase64} alt="Preview" />
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setImageBase64("");
-                  }}
-                  className="absolute top-2 right-2 bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600 text-sm transition"
+                  onClick={(e) => { e.stopPropagation(); setImageBase64(""); }}
+                  className="sell-photo-remove"
+                  aria-label={t("Remove")}
                 >
-                  {t("Remove")}
+                  <X size={15} />
                 </button>
               </div>
             ) : (
-              <div className="text-center text-eco-textDark">
-                <p className="font-semibold">{t("Click or drag an image to upload")}</p>
-                <p className="text-sm text-muted-foreground">{t("Supported: JPG, PNG")}</p>
+              <div className="sell-photo-empty">
+                <span className="sell-photo-icon"><ImagePlus size={24} /></span>
+                <p>{t("Click or drag an image to upload")}</p>
+                <p className="sell-photo-hint">{t("JPG, PNG, WebP, GIF or AVIF")}</p>
               </div>
             )}
           </div>
-        </div>
+        </section>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="app-button w-full"
-        >
+        <button type="submit" disabled={loading} className="app-button sell-submit">
+          <Sparkles size={17} />
           {t(loading ? "Publishing…" : "Publish product")}
         </button>
       </div>
