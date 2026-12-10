@@ -12,6 +12,7 @@ import {
   Home,
   Leaf,
   Menu,
+  MessageCircleQuestion,
   Settings,
   ShoppingBag,
   ShieldCheck,
@@ -254,6 +255,16 @@ export default function Navbar() {
           <strong>{t(current)}</strong>
         </div>
         <div className="topbar-actions">
+          {!inAdmin && (
+            <Link
+              href="/assistance"
+              className="icon-button ai-assistance-link"
+              aria-label={t("Assistance")}
+              title={t("Assistance")}
+            >
+              <MessageCircleQuestion size={19} />
+            </Link>
+          )}
           {!inAdmin && (
             <Link href="/exchange-points" className="balance-chip">
               <Coins size={16} />

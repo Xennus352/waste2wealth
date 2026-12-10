@@ -4,10 +4,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import TransferPoints from "@/components/pages/TransferPoints";
 import TransitionHistory from "@/components/pages/TransitionHistory";
 import BuyPoints from "@/components/pages/BuyPoints";
-import Assistance from "@/components/ai/Assistance";
 import { useAuth } from "@/context/AuthContext";
 import { usePreferences } from "@/context/PreferencesContext";
-import { ArrowLeftRight, ArrowUpRight, Check, Coins, Copy, History, MessageCircleQuestion, Wallet } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, Check, Coins, Copy, History, Wallet } from "lucide-react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 
@@ -15,7 +14,6 @@ const tabs = [
   { id: "transfer", label: "Transfer", icon: ArrowLeftRight },
   { id: "history", label: "History", icon: History },
   { id: "buy", label: "Buy points", icon: Coins },
-  { id: "assistance", label: "Assistance", icon: MessageCircleQuestion },
 ];
 
 const steps = [
@@ -30,8 +28,6 @@ export default function PointsPage() {
   const [active, setActive] = useState("transfer");
   const [copied, setCopied] = useState(false);
 
-  const isAssistant = active === "assistance";
-
   const copyId = async () => {
     if (!user) return;
     try {
@@ -44,18 +40,18 @@ export default function PointsPage() {
     }
   };
 
-  return <div className={`page-container points-page${isAssistant ? " is-ai" : ""}`}>
+  return <div className="page-container points-page">
     <div className="points-shell">
-      {!isAssistant && <div className="page-heading points-heading">
+      <div className="page-heading points-heading">
         <div>
           <div className="eyebrow"><ArrowLeftRight size={15} />{t("Exchange points")}</div>
           <h1>{t("Put your points to good use.")}</h1>
           <p>{t("Send points to another member, browse your activity, or get recycling help.")}</p>
         </div>
         <Link href="/market" className="app-button secondary points-market-button">{t("Browse marketplace")}<ArrowUpRight /></Link>
-      </div>}
+      </div>
 
-      {!isAssistant && <section className="points-summary" aria-label={t("Available balance")}>
+      <section className="points-summary" aria-label={t("Available balance")}>
         <div>
           <p className="points-summary-label"><Wallet size={15} />{t("Available balance")}</p>
           <p className="points-summary-value">{(user?.points || 0).toLocaleString()}<small>{t("points")}</small></p>
@@ -69,7 +65,7 @@ export default function PointsPage() {
             </button>
           </div>
         </div>
-      </section>}
+      </section>
 
       <div className="panel points-workspace">
         <div className="points-tabs" role="tablist" aria-label={t("Exchange points")}>
@@ -90,12 +86,11 @@ export default function PointsPage() {
             {active === "transfer" && <TransferPoints />}
             {active === "history" && <TransitionHistory />}
             {active === "buy" && <BuyPoints />}
-            {active === "assistance" && <Assistance userId={user?.id as string} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      {!isAssistant && <section className="points-help">
+      <section className="points-help">
         <h2>{t("How it works")}</h2>
         <ol>
           {steps.map((step, index) => <li key={step.title}>
@@ -104,7 +99,7 @@ export default function PointsPage() {
             <p>{t(step.body)}</p>
           </li>)}
         </ol>
-      </section>}
+      </section>
     </div>
   </div>;
 }
