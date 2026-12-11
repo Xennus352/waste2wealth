@@ -46,8 +46,6 @@ export default function LiquidMotion() {
       (el) => !el.dataset.noReveal && !el.closest(".is-ai"),
     );
 
-    revealEls.forEach((el) => el.classList.add("liquid-reveal"));
-
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -59,16 +57,16 @@ export default function LiquidMotion() {
       },
       { rootMargin: "0px 0px -8% 0px", threshold: 0.06 },
     );
-    revealEls.forEach((el) => io.observe(el));
 
-    // Make above-the-fold content visible immediately instead of waiting.
-    window.requestAnimationFrame(() => {
-      revealEls.forEach((el) => {
-        if (el.getBoundingClientRect().top < window.innerHeight * 0.92) {
-          el.classList.add("is-inview");
-          io.unobserve(el);
-        }
-      });
+    // Never hide content that is already on screen: that first paint is what
+    // reads as a blink on phones. Only animate the blocks below the fold.
+    revealEls.forEach((el) => {
+      if (el.getBoundingClientRect().top < window.innerHeight * 0.92) {
+        el.classList.add("is-inview");
+        return;
+      }
+      el.classList.add("liquid-reveal");
+      io.observe(el);
     });
 
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;

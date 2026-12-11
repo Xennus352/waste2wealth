@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ImagePlus } from "lucide-react";
 import EcoRecycleLanding from "@/components/pages/EcoRecycleLanding";
+import EcoPuzzleBox from "@/components/pages/EcoPuzzleBox";
 import PostCardContainer from "@/components/pages/PostCardContainer";
 import { useAuth } from "@/context/AuthContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -44,6 +45,7 @@ export default function Home() {
       <div className="community-feed-list">
         <PostCardContainer />
       </div>
+      <EcoPuzzleBox />
     </div>
   );
 }

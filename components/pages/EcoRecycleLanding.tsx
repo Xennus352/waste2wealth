@@ -23,6 +23,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import LiquidBlob from "@/components/visual/LiquidBlob";
 import ThreeDBinViewer from "@/components/ThreeDBinViewer";
 import ThreeDBottleViewer from "@/components/ThreeDBottleViewer";
+import EcoPuzzleBox from "@/components/pages/EcoPuzzleBox";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -134,16 +135,18 @@ export default function EcoRecycleLanding() {
 
       gsap.fromTo(
         ".hero-stage",
-        { opacity: 0, scale: 0.9, y: 34 },
-        {
-          opacity: 1,
-          scale: 1,
-          y: 0,
-          duration: 1.15,
-          delay: 0.1,
-          ease: "power3.out",
-          clearProps: "transform",
-        },
+        isPhone ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 34 },
+        isPhone
+          ? { opacity: 1, duration: 0.55, delay: 0.05, ease: "power2.out" }
+          : {
+              opacity: 1,
+              scale: 1,
+              y: 0,
+              duration: 1.15,
+              delay: 0.1,
+              ease: "power3.out",
+              clearProps: "transform",
+            },
       );
 
       // The opening scene drifts apart as you scroll, like a camera push.
@@ -186,12 +189,12 @@ export default function EcoRecycleLanding() {
         .forEach((section) => {
           gsap.fromTo(
             section,
-            { opacity: 0, y: 52, scale: 0.985 },
+            { opacity: 0, y: isPhone ? 18 : 52, scale: isPhone ? 1 : 0.985 },
             {
               opacity: 1,
               y: 0,
               scale: 1,
-              duration: 0.95,
+              duration: isPhone ? 0.62 : 0.95,
               ease: "power3.out",
               clearProps: "transform",
               scrollTrigger: {
@@ -1274,6 +1277,8 @@ export default function EcoRecycleLanding() {
           </nav>
         </div>
       </footer>
+
+      <EcoPuzzleBox />
     </div>
   );
 }

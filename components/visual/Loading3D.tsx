@@ -1,14 +1,9 @@
 "use client";
 
 import { usePreferences } from "@/context/PreferencesContext";
+import Orb from "@/components/visual/Orb";
 
-// Shared Orizon "orbit" look, sphere pieces, ceramic/glass lighting, two accents,
-// super-smooth ring motion. Source:
-// https://www.orizon.co/lab/loaders#look=WzYsIm9yYml0IixbImxpZ2h0IiwicmluZyIsInNwaGVyZSIsImNlcmFtaWMiLCIjZTllM2Y1IiwiIzM4YTlmZiIsIiM1NzQ0ODMiLCJ0d28iLDExNywyMDUsMTgwLDAuNDcsMS40LDAuOTUsMTAsMS4zNSwxLjA1LDEuMTIsMTQsMC4zLDAsMS4xLDAsMC44OCwwLjEyLCJzdXBlciIsInN0dWRpbyIsMC4yOCwwLjM4LDAsMCwwLjY1LCJzb2Z0IiwxLjQ2LDAsMCw0MDAsImdsb3ciLCJsaWdodCIsLTI1LCIjYjE4YmQ4IiwxLDAuNzUsMS40NSw2NV0sWzAsMS43ODUwNTY0NTI0MDkyMDE2LDcuMDc1OTIzOTY2MDkxMzI0XSxbMCwtMC4xMiwwXSw1LjczNTg5NjE5MjgyMjI0LDAuNjg5ODgxMzQ5MjI5ODQ5MiwxLDEsMF0
-const ORIZON_LOOK =
-  "WzYsIm9yYml0IixbImxpZ2h0IiwicmluZyIsInNwaGVyZSIsImNlcmFtaWMiLCIjZTllM2Y1IiwiIzM4YTlmZiIsIiM1NzQ0ODMiLCJ0d28iLDExNywyMDUsMTgwLDAuNDcsMS40LDAuOTUsMTAsMS4zNSwxLjA1LDEuMTIsMTQsMC4zLDAsMS4xLDAsMC44OCwwLjEyLCJzdXBlciIsInN0dWRpbyIsMC4yOCwwLjM4LDAsMCwwLjY1LCJzb2Z0IiwxLjQ2LDAsMCw0MDAsImdsb3ciLCJsaWdodCIsLTI1LCIjYjE4YmQ4IiwxLDAuNzUsMS40NSw2NV0sWzAsMS43ODUwNTY0NTI0MDkyMDE2LDcuMDc1OTIzOTY2MDkxMzI0XSxbMCwtMC4xMiwwXSw1LjczNTg5NjE5MjgyMjI0LDAuNjg5ODgxMzQ5MjI5ODQ5MiwxLDEsMF0";
-
-const ORIZON_SRC = `https://orizon-loaders.vercel.app/v3/?embed=1#look=${ORIZON_LOOK}`;
+const ORB_COLORS = ["#5eead4", "#a3e635", "#10b981"];
 
 export default function Loading3D({
   compact = false,
@@ -17,28 +12,56 @@ export default function Loading3D({
   compact?: boolean;
   label?: string;
 }) {
-  const { t } = usePreferences();
+  const { t, animations } = usePreferences();
 
   if (compact) {
     return (
-      <div className="loading-3d loading-3d-ori is-compact" role="status" aria-live="polite">
-        <span className="loading-3d-mini" aria-hidden="true"><i /><i /><i /></span>
+      <div className="loading-3d loading-orb is-compact" role="status" aria-live="polite">
+        <span className="loading-orb-mini" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="loading-3d loading-3d-ori" role="status" aria-live="polite">
-      <iframe
-        className="loading-3d-frame"
-        src={ORIZON_SRC}
-        title={label || t("Loading…")}
-        allow="clipboard-write; web-share; fullscreen"
-        allowFullScreen
-        loading="eager"
-        sandbox="allow-scripts allow-same-origin allow-downloads"
-      />
-      {label && <span className="loading-3d-sub">{label}</span>}
+    <div className="loading-3d loading-orb" role="status" aria-live="polite">
+      <div className="loading-orb-stage">
+        <span className="loading-orb-shine" aria-hidden="true" />
+        <Orb
+          colors={ORB_COLORS}
+          hoverIntensity={1}
+          trail={1}
+          rotateOnHover
+          followCursor
+          hue={0}
+          size={1}
+          glow={1.05}
+          bleed={1}
+          wobble={1}
+          highlight={1}
+          tiltX={0}
+          tiltY={0}
+          speed={1}
+          backgroundColor="#04120c"
+          forceHoverState={false}
+          clickPulse
+          intro
+          paused={!animations}
+        />
+        <span className="loading-orb-mark" aria-hidden="true">
+          <img src="/logo-mark.png" alt="" width={72} height={72} />
+        </span>
+      </div>
+      <div className="loading-orb-copy">
+        <strong>{t("Turning waste into wealth")}</strong>
+        <span>{label || t("Loading…")}</span>
+      </div>
+      <span className="loading-orb-track" aria-hidden="true">
+        <i />
+      </span>
       <span className="sr-only">{t("Turning waste into wealth")}</span>
     </div>
   );

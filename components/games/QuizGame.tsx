@@ -34,6 +34,7 @@ import { playGameSfx, startGameMusic, stopGameMusic } from "@/lib/game-audio";
 import GameCharacter from "./Character";
 import GameIcon from "./GameIcon";
 import ItemIcon, { itemIconKind } from "./ItemIcon";
+import RewardCelebration from "./RewardCelebration";
 
 type Phase = "select" | "playing" | "result";
 type ChoiceQuestion = Extract<QuizQuestion, { kind: "choice" }>;
@@ -299,6 +300,8 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
   const [rewardPoints, setRewardPoints] = useState<number | null>(null);
   const [rewardAwarded, setRewardAwarded] = useState(false);
   const [rewardPending, setRewardPending] = useState(false);
+  const [resultStars, setResultStars] = useState(0);
+  const [celebration, setCelebration] = useState(false);
 
   const colors = BURST_COLORS[game.id] || BURST_COLORS["eco-quiz"];
 
@@ -318,9 +321,21 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
 
   useEffect(() => () => stopGameMusic(), []);
 
+  // Moving from the level select to a question or the result card replaces the
+  // page content. On phones the old scroll offset could leave the result
+  // heading hidden under the sticky top bar, so reset to the top each phase.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [phase]);
+
   const question = level ? level.questions[Math.min(index, level.questions.length - 1)] : null;
   const isLast = !!level && !!question && index >= level.questions.length - 1;
-  const maxScore = level ? level.questions.reduce((sum, item) => sum + (item.kind === "match" ? item.pairs.length : 1) * POINTS_PER_CORRECT, 0) : 0;
+  const scoringSteps = level ? level.questions.reduce((sum, item) => sum + (item.kind === "match" ? item.pairs.length : 1), 0) : 0;
+  // Every correct answer also earns a combo bonus of up to +10 on top of the
+  // base points, so the reachable maximum must include that bonus. Without it
+  // a perfect run reported impossible scores such as "70 out of 50".
+  const comboBonusMax = Array.from({ length: scoringSteps }, (_, step) => Math.min(step, 5) * 2).reduce((sum, value) => sum + value, 0);
+  const maxScore = scoringSteps * POINTS_PER_CORRECT + comboBonusMax;
   const totalSteps = level?.questions.length || 1;
   const progress =
     phase === "select" || !question || !level
@@ -366,6 +381,8 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
     setRewardPoints(null);
     setRewardAwarded(false);
     setRewardPending(false);
+    setResultStars(0);
+    setCelebration(false);
     setPhase("playing");
     stopGameMusic();
     if (musicOn) startGameMusic(game.id);
@@ -386,8 +403,10 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
     playGameSfx("celebrate");
     setBurst((value) => value + 1);
     setPhase("result");
+    setResultStars(earned);
     setRewardPoints(null);
     setRewardAwarded(false);
+    setCelebration(false);
 
     if (earned > 0 && level && user) {
       setRewardPending(true);
@@ -401,6 +420,7 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
         if (response.ok) {
           setRewardPoints(data.points ?? 0);
           setRewardAwarded(!!data.awarded);
+          if (data.awarded && (data.points ?? 0) > 0) setCelebration(true);
           window.dispatchEvent(new Event("w2w:refresh-user"));
         }
       } catch {
@@ -410,6 +430,8 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
       }
     }
   }
+
+  const closeCelebration = useCallback(() => setCelebration(false), []);
 
   function chooseOption(optionId: string) {
     if (phase !== "playing" || !question || question.kind !== "choice" || answered) return;
@@ -669,7 +691,7 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
               />
             ))}
           </div>
-          <h2>{t("Quiz complete!")}</h2>
+          <h2>{t(resultStars > 0 ? "Level passed" : "Quiz complete!")}</h2>
           <p className="quiz-score">
             {t("You scored")} <strong>{score}</strong> {t("out of")} <strong>{maxScore}</strong>
           </p>
@@ -704,6 +726,12 @@ export default function QuizGame({ game, levelId }: { game: QuizGame; levelId?: 
           </div>
         </div>
       )}
+
+      <RewardCelebration
+        open={celebration}
+        points={rewardPoints ?? 0}
+        onClose={closeCelebration}
+      />
     </div>
   );
 }

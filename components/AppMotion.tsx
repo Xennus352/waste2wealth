@@ -25,6 +25,9 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const compact =
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
 
     if (!animations || prefersReduced) {
       gsap.set(el, { opacity: 1, y: 0, scale: 1, filter: "none", clearProps: "all" });
@@ -34,7 +37,7 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
     }
 
     const ctx = gsap.context(() => {
-      if (bar) {
+      if (!compact && bar) {
         gsap.fromTo(
           bar,
           { scaleX: 0, opacity: 1, transformOrigin: "left center" },
@@ -42,7 +45,7 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
         );
       }
 
-      if (wipe) {
+      if (!compact && wipe) {
         gsap.fromTo(
           wipe,
           { yPercent: -130, opacity: 0.85 },
@@ -58,15 +61,16 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
 
       gsap.fromTo(
         el,
-        { opacity: 0, y: 26, scale: 0.99, filter: "blur(10px)" },
+        compact
+          ? { opacity: 0, y: 10 }
+          : { opacity: 0, y: 22, scale: 0.995 },
         {
           opacity: 1,
           y: 0,
           scale: 1,
-          filter: "blur(0px)",
-          duration: 0.62,
+          duration: compact ? 0.34 : 0.58,
           ease: "power3.out",
-          clearProps: "transform,filter",
+          clearProps: "transform",
           onComplete: () => {
             ScrollTrigger.refresh();
           },

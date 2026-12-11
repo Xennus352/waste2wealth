@@ -11,10 +11,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ArrowRight, Leaf, Sparkles, Shield, Lock } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { usePreferences } from "@/context/PreferencesContext";
+import Orb from "@/components/visual/Orb";
 export function UpdatePasswordForm({
   className,
   ...props
@@ -51,35 +54,76 @@ export function UpdatePasswordForm({
   };
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">{t("Reset Your Password")}</CardTitle>
-          <CardDescription>{t("Please enter your new password below.")}</CardDescription>
+    <div className={cn("flex flex-col gap-6 auth-premium", className)} {...props}>
+      <div className="auth-orb-wrapper" aria-hidden="true">
+        <Orb
+          colors={["#0b8f5f", "#34d399", "#064e3b"]}
+          hoverIntensity={0.8}
+          trail={0.6}
+          rotateOnHover
+          followCursor
+          hue={0}
+          size={1.2}
+          glow={1.5}
+          bleed={0.8}
+          wobble={0.5}
+          highlight={0.8}
+          tiltX={0}
+          tiltY={0}
+          speed={0.7}
+          backgroundColor="transparent"
+          forceHoverState={false}
+          clickPulse
+          intro
+          className="auth-orb"
+        />
+      </div>
+      <Card className="auth-premium-card">
+        <CardHeader className="auth-premium-header">
+          <div className="auth-premium-icon" aria-hidden="true">
+            <Shield size={28} />
+          </div>
+          <span className="auth-premium-badge" aria-hidden="true"><Sparkles size={16} /></span>
+          <CardTitle className="auth-premium-title">{t("Reset Your Password")}</CardTitle>
+          <CardDescription className="auth-premium-description">{t("Please enter your new password below.")}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit}>
+        <CardContent className="auth-premium-content">
+          <form onSubmit={handleSubmit} className="auth-premium-form">
             <div className="flex flex-col gap-6">
               <div className="grid gap-2">
                 <Label htmlFor="current-password">{t("Current password (leave blank when using a reset link)")}</Label>
-                <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
+                <div className="auth-input-wrapper">
+                  <Lock size={18} className="auth-input-icon" aria-hidden="true" />
+                  <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
+                </div>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="password">{t("New password")}</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder={t("New password")}
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+                <div className="auth-input-wrapper">
+                  <Lock size={18} className="auth-input-icon" aria-hidden="true" />
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder={t("New password")}
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
               </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              {error && <p className="auth-premium-error" role="alert">{error}</p>}
+              <Button type="submit" className="w-full auth-premium-submit" disabled={isLoading}>
+                <Leaf size={16} />
                 {isLoading ? t("Saving...") : t("Save new password")}
+                <ArrowRight size={16} />
               </Button>
+            </div>
+            <div className="auth-premium-footer">
+              {t("Already have an account?")}{" "}
+              <Link href="/auth/login" className="auth-premium-link">
+                {t("Login")}
+              </Link>
             </div>
           </form>
         </CardContent>

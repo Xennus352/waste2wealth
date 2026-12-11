@@ -260,4 +260,7 @@ export const myanmar: Record<string, string> = {
   "Thank you for signing up!": "စာရင်းသွင်းပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်!", "Check your email to confirm": "အတည်ပြုရန် သင့်အီးမေးလ်ကို စစ်ပါ",
   "You’ve successfully signed up. Please check your email to confirm your account before signing in.": "စာရင်းသွင်းမှု အောင်မြင်ပါသည်။ အကောင့်ဝင်မီ အီးမေးလ်တွင် အတည်ပြုပါ။", "You've successfully signed up. Please check your email to confirm your account before signing in.": "စာရင်းသွင်းမှု အောင်မြင်ပါသည်။ အကောင့်ဝင်မီ အီးမေးလ်တွင် အတည်ပြုပါ။",
   "Reference photographs for generated community profiles, posts, and listings. These images do not represent photographs uploaded by genuine members.": "ဖန်တီးထားသော အဖွဲ့ဝင်ကိုယ်ရေး၊ ပို့စ်နှင့် ပစ္စည်းများအတွက် အညွှန်းဓာတ်ပုံများ။ ဤပုံများသည် အဖွဲ့ဝင်အစစ်များ တင်ထားသော ဓာတ်ပုံများ မဟုတ်ပါ။",
+  "Level passed": "အဆင့် အောင်မြင်ပါပြီ", "Added to your balance": "သင့်လက်ကျန်ထဲ ထည့်ပြီးပါပြီ", "Continue": "ဆက်လုပ်ရန်",
+  "Eco box": "ဂေဟသေတ္တာ", "Open eco box": "ဂေဟသေတ္တာ ဖွင့်ရန်", "Close eco box": "ဂေဟသေတ္တာ ပိတ်ရန်", "Play & earn": "ကစားပြီး ပွိုင့်ရယူရန်",
+
 };

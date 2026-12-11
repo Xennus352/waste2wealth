@@ -223,13 +223,17 @@ export function RichTextEditor({
   const restoreSelection = useCallback(() => {
     const editor = editorRef.current;
     if (!editor) return;
+    // Read the saved range *before* focus. Focusing the editor fires onFocus,
+    // which saves a collapsed caret at the start and would otherwise wipe the
+    // user's highlighted text before we can restore it.
+    const saved = savedRangeRef.current;
     editor.focus();
     const selection = window.getSelection();
     if (!selection) return;
     selection.removeAllRanges();
-    const saved = savedRangeRef.current;
     if (saved && editor.contains(saved.commonAncestorContainer)) {
       selection.addRange(saved);
+      savedRangeRef.current = saved.cloneRange();
       return;
     }
     const range = document.createRange();
@@ -644,7 +648,10 @@ export function RichTextEditor({
                 style={color === "transparent" ? undefined : { backgroundColor: color }}
                 title={color === "transparent" ? t("No highlight") : color}
                 aria-label={color === "transparent" ? t("No highlight") : color}
-                onMouseDown={(event) => event.preventDefault()}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  saveSelection();
+                }}
                 onClick={() => applyColor(color)}
               />
             ))}
@@ -754,7 +761,13 @@ export function RichTextEditor({
           key={tool.id}
           type="button"
           className={cn("toolbar-btn", active && "active")}
-          onMouseDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => {
+            // Capture the selection before the click can clear it. Without
+            // this, link/image/format commands applied from the toolbar lose
+            // the highlighted range and land at the start of the editor.
+            event.preventDefault();
+            saveSelection();
+          }}
           onClick={() => runTool(tool.id)}
           title={t(tool.label)}
           aria-label={t(tool.label)}
@@ -771,7 +784,10 @@ export function RichTextEditor({
         <button
           type="button"
           className={cn("toolbar-btn rte-popover-trigger", active && "active")}
-          onMouseDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            saveSelection();
+          }}
           onClick={() => runTool(tool.id)}
           title={t(tool.label)}
           aria-label={t(tool.label)}

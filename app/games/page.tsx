@@ -3,6 +3,9 @@ import QuizHub from "@/components/games/QuizHub";
 import { quizGames } from "@/lib/quiz-content";
 import { getQuizGameEnabled } from "@/lib/app-settings";
 
+// Admin game visibility is stored in MongoDB; never serve a build-time copy.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Games | Waste to Wealth",
   description: "Bilingual eco quiz games: recycle knowledge, sorting challenges, and matching games.",
