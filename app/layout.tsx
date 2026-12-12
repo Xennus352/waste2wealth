@@ -6,6 +6,7 @@ import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import "./legacy.css";
 import "./glass.css";
+import "./studio.css";
 import { AuthProvider } from "@/context/AuthContext";
 import Navbar from "@/components/pages/Navbar";
 import { Toaster } from "react-hot-toast";

@@ -1,48 +1,106 @@
 "use client";
 
-import { Globe2, ImagePlus, Loader2, Save, Send, X, Tag, Zap, BookOpen } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Eye,
+  Globe2,
+  ImagePlus,
+  Leaf,
+  Loader2,
+  PenLine,
+  Plus,
+  Save,
+  Send,
+  Sparkles,
+  Tag,
+  Trash2,
+  UploadCloud,
+  X,
+  Zap,
+} from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
-import Stack from "@/components/ui/Stack";
-import { htmlHasText } from "@/lib/html";
+import { htmlHasText, htmlToText } from "@/lib/html";
 import { cn } from "@/lib/utils";
 import {
   POST_MATERIALS,
+  POST_MAX_CHARS,
   POST_MAX_IMAGE_BYTES,
   POST_MAX_IMAGES,
-  POST_MAX_CHARS,
 } from "@/lib/post-rules";
 
 type Media = { file: File; preview: string };
 
 const MAX_IMAGES = POST_MAX_IMAGES;
 const MAX_FILE_BYTES = POST_MAX_IMAGE_BYTES;
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+const ACCEPTED_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+];
 const MATERIALS = POST_MATERIALS;
+
+const MATERIAL_CO2: Record<string, number> = {
+  Paper: 0.9,
+  Plastic: 1.6,
+  Wood: 2.1,
+  Metal: 3.4,
+  Glass: 1.2,
+  Tire: 4.5,
+  Other: 1.0,
+};
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
-      resolve(result.includes(",") ? result.slice(result.indexOf(",") + 1) : result);
+      resolve(
+        result.includes(",") ? result.slice(result.indexOf(",") + 1) : result
+      );
     };
-    reader.onerror = () => reject(reader.error || new Error("Could not read image"));
+    reader.onerror = () =>
+      reject(reader.error || new Error("Could not read image"));
     reader.readAsDataURL(file);
   });
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function escapeStepHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function getErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
-    const data = error.response?.data as { message?: unknown; error?: unknown } | undefined;
+    const data = error.response?.data as
+      | { message?: unknown; error?: unknown }
+      | undefined;
     if (typeof data?.message === "string" && data.message) return data.message;
     if (typeof data?.error === "string" && data.error) return data.error;
-    if (error.code === "ERR_NETWORK") return "Network error. Check your connection and try again.";
+    if (error.code === "ERR_NETWORK") {
+      return "Network error. Check your connection and try again.";
+    }
   }
   return error instanceof Error && error.message ? error.message : fallback;
 }
@@ -50,21 +108,29 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export function PostCreator({
   authorName,
   mode = "create",
+  variant = "page",
   postId,
   initialDescription = "",
   initialTags = [],
   initialImages = [],
+  onClose,
+  onPublished,
 }: {
   authorName?: string;
   mode?: "create" | "edit";
+  variant?: "page" | "modal";
   postId?: string;
   initialDescription?: string;
   initialTags?: string[];
   initialImages?: string[];
+  onClose?: () => void;
+  onPublished?: (postId?: string) => void;
 }) {
-  const { t } = usePreferences();
+  const { t, language, setLanguage, animations } = usePreferences();
   const router = useRouter();
   const isEdit = mode === "edit";
+  const isModal = variant === "modal";
+  const backHref = isEdit && postId ? `/post/${postId}` : "/";
 
   const [content, setContent] = useState(initialDescription);
   const [tags, setTags] = useState<string[]>(initialTags);
@@ -72,21 +138,68 @@ export function PostCreator({
   const [media, setMedia] = useState<Media[]>([]);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [activeTab, setActiveTab] = useState<"write" | "preview">("write");
+  const [impactEnabled, setImpactEnabled] = useState(true);
   const [showDiyGuide, setShowDiyGuide] = useState(false);
   const [diySteps, setDiySteps] = useState<string[]>([""]);
-  const totalImages = existingImages.length + media.length;
 
+  const totalImages = existingImages.length + media.length;
   const inputRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef(media);
+
   useEffect(() => {
     mediaRef.current = media;
   }, [media]);
+
   useEffect(
-    () => () => mediaRef.current.forEach((item) => URL.revokeObjectURL(item.preview)),
+    () => () =>
+      mediaRef.current.forEach((item) => URL.revokeObjectURL(item.preview)),
     []
   );
 
-  const openPicker = () => inputRef.current?.click();
+  const plainText = useMemo(() => htmlToText(content || "").trim(), [content]);
+  const hasStory = useMemo(() => htmlHasText(content), [content]);
+  const wordCount = useMemo(
+    () => (plainText ? plainText.split(/\s+/).filter(Boolean).length : 0),
+    [plainText]
+  );
+  const readMinutes = Math.max(1, Math.ceil(wordCount / 180));
+
+  const filledDiySteps = useMemo(
+    () => diySteps.map((s) => s.trim()).filter(Boolean),
+    [diySteps]
+  );
+
+  const estimatedImpact = useMemo(() => {
+    const baseCo2 =
+      tags.length > 0
+        ? tags.reduce((sum, tag) => sum + (MATERIAL_CO2[tag] ?? 1.0), 0)
+        : 1.2;
+    const bonus = (showDiyGuide && filledDiySteps.length > 0 ? 0.5 : 0) + totalImages * 0.25;
+    const co2 = +(baseCo2 + bonus).toFixed(1);
+    const wasteKg = +(co2 * 0.65).toFixed(1);
+    return { co2, wasteKg };
+  }, [tags, showDiyGuide, filledDiySteps.length, totalImages]);
+
+  const previewHtml = useMemo(() => {
+    let html = content || "";
+    if (showDiyGuide && filledDiySteps.length > 0) {
+      const stepsHtml = filledDiySteps
+        .map(
+          (step, idx) =>
+            `<p><strong>${t("Step")} ${idx + 1}:</strong> ${escapeStepHtml(step)}</p>`
+        )
+        .join("");
+      html += `<h3>${t("DIY Guide")}</h3>${stepsHtml}`;
+    }
+    return html;
+  }, [content, showDiyGuide, filledDiySteps, t]);
+
+  const openPicker = () => {
+    if (!loading && totalImages < MAX_IMAGES) {
+      inputRef.current?.click();
+    }
+  };
 
   const addFiles = (files: File[]) => {
     if (!files.length) return;
@@ -104,7 +217,10 @@ export function PostCreator({
         return;
       }
     }
-    const next = files.map((file) => ({ file, preview: URL.createObjectURL(file) }));
+    const next = files.map((file) => ({
+      file,
+      preview: URL.createObjectURL(file),
+    }));
     setMedia((current) => [...current, ...next]);
   };
 
@@ -122,14 +238,19 @@ export function PostCreator({
 
   const toggleTag = (tag: string) => {
     setTags((current) =>
-      current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]
+      current.includes(tag)
+        ? current.filter((item) => item !== tag)
+        : [...current, tag]
     );
   };
 
   const addDiyStep = () => setDiySteps((current) => [...current, ""]);
-  const removeDiyStep = (index: number) => setDiySteps((current) => current.filter((_, i) => i !== index));
+  const removeDiyStep = (index: number) =>
+    setDiySteps((current) => current.filter((_, i) => i !== index));
   const updateDiyStep = (index: number, value: string) =>
-    setDiySteps((current) => current.map((step, i) => (i === index ? value : step)));
+    setDiySteps((current) =>
+      current.map((step, i) => (i === index ? value : step))
+    );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -137,16 +258,6 @@ export function PostCreator({
     if (!htmlHasText(content)) {
       toast.error(t("Write something before publishing."));
       return;
-    }
-
-    // Prepare DIY guide content if enabled
-    let finalContent = content;
-    if (showDiyGuide && diySteps.some((s) => s.trim())) {
-      const stepsHtml = diySteps
-        .filter((s) => s.trim())
-        .map((s, i) => `<p><strong>${t("Step")} ${i + 1}:</strong> ${s.trim()}</p>`)
-        .join("");
-      finalContent = content + `<h3>${t("DIY Guide")}</h3>${stepsHtml}`;
     }
 
     setLoading(true);
@@ -157,19 +268,21 @@ export function PostCreator({
           fileData: await readFile(item.file),
         }))
       );
+
       const response = isEdit
         ? await axios.post("/api/update-post", {
             post_id: postId,
-            description: finalContent,
+            description: previewHtml,
             tags,
             keepImages: existingImages,
             images,
           })
         : await axios.post("/api/create-post", {
-            description: finalContent,
+            description: previewHtml,
             tags,
             images,
           });
+
       toast.success(t(isEdit ? "Post updated!" : "Post published!"));
       media.forEach((item) => URL.revokeObjectURL(item.preview));
       setMedia([]);
@@ -180,8 +293,13 @@ export function PostCreator({
         setDiySteps([""]);
       }
       const id = response.data?.post?.id || postId;
-      router.push(id ? `/post/${id}` : "/");
-      router.refresh();
+      if (onPublished) {
+        onPublished(id);
+        router.refresh();
+      } else {
+        router.push(id ? `/post/${id}` : "/");
+        router.refresh();
+      }
     } catch (error) {
       toast.error(
         getErrorMessage(
@@ -198,296 +316,552 @@ export function PostCreator({
     }
   };
 
-  const initial = (authorName || t("You")).trim().charAt(0).toUpperCase() || "?";
+  const displayName = authorName || t("You");
+  const initial = displayName.trim().charAt(0).toUpperCase() || "?";
 
   return (
     <form
-      className={cn("panel post-composer create-post-form create-post-form-fullscreen", !isEdit && "create-new")}
+      className={cn("creator-studio", isModal && "is-modal")}
       onSubmit={handleSubmit}
       aria-label={t(isEdit ? "Edit post" : "Create a post")}
     >
-      {/* Zone 1: Header & Audience */}
-      <header className="create-post-header-zone">
-        <div className="create-post-author-row">
-          <div className="create-post-avatar" aria-hidden="true">
-            {initial}
+      {/* Top Full-Width Studio Bar */}
+      <header className="creator-topbar">
+        <div className="creator-topbar-left">
+          {isModal && onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="creator-back-btn"
+              aria-label={t("Close")}
+            >
+              <X size={16} />
+              <span>{t("Close")}</span>
+            </button>
+          ) : (
+            <Link href={backHref} className="creator-back-btn">
+              <ArrowLeft size={16} />
+              <span>{t(isEdit ? "Back to post" : "Back to community")}</span>
+            </Link>
+          )}
+          <span className="creator-divider" aria-hidden="true" />
+          <div className="creator-topbar-title">
+            <h1>{t(isEdit ? "Edit post" : "Create post")}</h1>
+            <span className="creator-public-badge">
+              <Globe2 size={11} />
+              {t("Public")}
+            </span>
           </div>
-          <div className="create-post-author-info">
-            <strong>{authorName || t("You")}</strong>
-            <div className="create-post-audience-row">
-              <span className="create-post-audience-pill" aria-label={t("Public post")}>
-                <Globe2 size={11} />
-                {t("Public")}
-              </span>
-              <span className="create-post-prompt">
-                {t("What did you make, fix, or reuse? Share the story…")}
-              </span>
-            </div>
-          </div>
+        </div>
+
+        {/* Center Mode Switch */}
+        <div className="creator-mode-tabs" role="tablist" aria-label={t("Editor mode")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "write"}
+            className={cn("creator-mode-tab", activeTab === "write" && "is-active")}
+            onClick={() => setActiveTab("write")}
+          >
+            <PenLine size={14} />
+            <span>{t("Write")}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "preview"}
+            className={cn("creator-mode-tab", activeTab === "preview" && "is-active")}
+            onClick={() => setActiveTab("preview")}
+          >
+            <Eye size={14} />
+            <span>{t("Preview")}</span>
+          </button>
+        </div>
+
+        {/* Right Controls & Primary Action */}
+        <div className="creator-topbar-right">
+          <button
+            type="button"
+            className="auth-lang-btn"
+            onClick={() => setLanguage(language === "en" ? "my" : "en")}
+            aria-label={t("Language")}
+          >
+            {language === "en" ? "EN" : "မြန်မာ"}
+          </button>
+          <ThemeSwitcher />
+          {isModal && onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="creator-cancel-btn"
+              disabled={loading}
+            >
+              {t("Cancel")}
+            </button>
+          ) : (
+            <Link href={backHref} className="creator-cancel-btn">
+              {t("Cancel")}
+            </Link>
+          )}
+          <button
+            type="submit"
+            className="creator-publish-btn"
+            disabled={loading}
+          >
+            {loading ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : isEdit ? (
+              <Save size={15} />
+            ) : (
+              <Send size={15} />
+            )}
+            <span>
+              {loading
+                ? t(isEdit ? "Saving…" : "Publishing…")
+                : t(isEdit ? "Save changes" : "Publish post")}
+            </span>
+          </button>
         </div>
       </header>
 
-      {/* Zone 2: Story Editor */}
-      <section className="create-post-editor-zone">
-        <RichTextEditor
-          value={content}
-          onChange={setContent}
-          placeholder={t("Tell your upcycling story — materials, process, tips, results…")}
-          maxLength={POST_MAX_CHARS}
-          disabled={loading}
-        />
-      </section>
-
-      {/* Zone 3: Media Uploader */}
-      <section
-        className={cn("create-post-media-zone", dragging && "is-dragging")}
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!loading) setDragging(true);
-        }}
-        onDragLeave={(event) => {
-          event.preventDefault();
-          setDragging(false);
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          if (!loading) addFiles(Array.from(event.dataTransfer.files));
-        }}
-      >
-        <div className="create-post-media-header">
-          <h3 className="create-post-zone-title">
-            <ImagePlus size={16} /> {t("Photos & Media")}
-          </h3>
-          <span className="create-post-media-count">{totalImages}/{MAX_IMAGES}</span>
-        </div>
-
-        <div className="create-post-dropzone" onClick={openPicker}>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ACCEPTED_TYPES.join(",")}
-            multiple
-            hidden
-            onChange={(event) => {
-              addFiles(Array.from(event.target.files || []));
-              event.target.value = "";
-            }}
-          />
-          {totalImages === 0 ? (
-            <div className="create-post-dropzone-empty">
-              <ImagePlus size={28} />
-              <p>{t("Drag photos here or click to browse")}</p>
-              <span className="create-post-dropzone-hint">
-                {t("JPG, PNG, WebP, GIF, AVIF • Up to 2 MB each")}
+      {/* Main Full-Width, Full-Height Split Workspace */}
+      <div className="creator-workspace">
+        {/* Left: Expansive Writing / Preview Canvas */}
+        <section className="creator-canvas">
+          <div className="creator-author-strip">
+            <div className="creator-author-left">
+              <span className="creator-avatar" aria-hidden="true">
+                {initial}
               </span>
+              <div>
+                <strong className="creator-author-name">{displayName}</strong>
+                <p className="creator-author-prompt">
+                  {t("What did you make, fix, or reuse? Share the story…")}
+                </p>
+              </div>
+            </div>
+            <div className="creator-stats-pills">
+              <span className="creator-stat-pill">
+                {wordCount} {t(wordCount === 1 ? "word" : "words")}
+              </span>
+              <span className="creator-stat-pill">
+                ~{readMinutes} {t("min read")}
+              </span>
+            </div>
+          </div>
+
+          {activeTab === "write" ? (
+            <div className="creator-editor-stack">
+              <div className="creator-editor-card">
+                <RichTextEditor
+                  value={content}
+                  onChange={setContent}
+                  placeholder={t(
+                    "Tell your upcycling story — materials, process, tips, results…"
+                  )}
+                  maxLength={POST_MAX_CHARS}
+                  disabled={loading}
+                  className="creator-rte"
+                />
+              </div>
+
+              {/* DIY Step-by-Step Guide Card */}
+              <div className="creator-diy-card">
+                <div className="creator-diy-head">
+                  <div className="creator-diy-title">
+                    <span className="creator-section-icon">
+                      <BookOpen size={17} />
+                    </span>
+                    <div>
+                      <h2>{t("DIY Step-by-Step Guide")}</h2>
+                      <p>
+                        {t(
+                          "Add structured instructions so other makers can recreate your project"
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <label className="creator-switch" htmlFor="diy-toggle">
+                    <input
+                      type="checkbox"
+                      id="diy-toggle"
+                      checked={showDiyGuide}
+                      onChange={(e) => setShowDiyGuide(e.target.checked)}
+                      disabled={loading}
+                    />
+                    <span className="creator-switch-track" aria-hidden="true" />
+                  </label>
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {showDiyGuide && (
+                    <motion.div
+                      className="creator-diy-body"
+                      initial={animations ? { opacity: 0, height: 0 } : false}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={animations ? { opacity: 0, height: 0 } : undefined}
+                      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <div className="creator-diy-list">
+                        {diySteps.map((step, index) => (
+                          <div key={index} className="creator-step-row">
+                            <span className="creator-step-num">{index + 1}</span>
+                            <textarea
+                              value={step}
+                              onChange={(e) =>
+                                updateDiyStep(index, e.target.value)
+                              }
+                              placeholder={t("Describe this step clearly…")}
+                              rows={2}
+                              disabled={loading}
+                              aria-label={`${t("Step")} ${index + 1}`}
+                            />
+                            {diySteps.length > 1 && (
+                              <button
+                                type="button"
+                                className="creator-step-del"
+                                onClick={() => removeDiyStep(index)}
+                                disabled={loading}
+                                aria-label={`${t("Remove step")} ${index + 1}`}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="creator-add-step-btn"
+                        onClick={addDiyStep}
+                        disabled={loading}
+                      >
+                        <Plus size={15} />
+                        <span>{t("Add step")}</span>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           ) : (
-            <div className="create-post-dropzone-filled">
-              <ImagePlus size={20} />
-              <p>{t("Add more photos")}</p>
-              <span className="create-post-dropzone-hint">
-                {t("Add more photos")} {totalImages}/{MAX_IMAGES}
-              </span>
+            <div className="creator-preview-card">
+              <div className="creator-preview-banner">
+                <Sparkles size={14} />
+                <span>{t("Live Community Preview")}</span>
+              </div>
+
+              <div className="creator-preview-author">
+                <span className="creator-avatar">{initial}</span>
+                <div>
+                  <strong>{displayName}</strong>
+                  <span>{t("Just now")} · {t("Public")}</span>
+                </div>
+              </div>
+
+              {hasStory ? (
+                <div
+                  className="rich-text-content creator-preview-prose"
+                  dangerouslySetInnerHTML={{ __html: previewHtml }}
+                />
+              ) : (
+                <p className="creator-preview-empty">
+                  {t("Start writing in the editor to see your live preview here.")}
+                </p>
+              )}
+
+              {totalImages > 0 && (
+                <div className="creator-preview-gallery">
+                  {existingImages.map((url, idx) => (
+                    <img key={`prev-ex-${idx}`} src={url} alt="" />
+                  ))}
+                  {media.map((item, idx) => (
+                    <img key={`prev-new-${idx}`} src={item.preview} alt="" />
+                  ))}
+                </div>
+              )}
+
+              {tags.length > 0 && (
+                <div className="creator-preview-tags">
+                  {tags.map((tag) => (
+                    <span key={tag} className="creator-preview-tag">
+                      #{t(tag)}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </section>
 
-        {totalImages > 0 && (
-          <div className="create-post-previews" role="list" aria-label={t("Photo previews")}>
-            <Stack
-              layout="fan"
-              sendToBackOnClick
-              cards={[
-                ...existingImages.map((url, index) => ({
-                  key: `${url}-${index}`,
-                  src: url,
-                  alt: `${t("Selected photo")} ${index + 1}`,
-                  remove: () => removeExistingImage(url),
-                })),
-                ...media.map((item, index) => ({
-                  key: item.preview,
-                  src: item.preview,
-                  alt: `${t("Selected photo")} ${existingImages.length + index + 1}`,
-                  remove: () => removeMedia(index),
-                })),
-              ].map((photo) => (
-                <div className="create-post-preview-card" key={photo.key} role="listitem">
-                  <img src={photo.src} alt={photo.alt} draggable={false} loading="lazy" />
-                  <button
-                    type="button"
-                    className="create-post-preview-remove"
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      photo.remove();
-                    }}
-                    aria-label={t("Remove image")}
-                    disabled={loading}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
+        {/* Right: Media, Materials, Impact & Readiness Inspector */}
+        <aside className="creator-inspector">
+          {/* Media Gallery Card */}
+          <div
+            className={cn(
+              "creator-panel creator-media-panel",
+              dragging && "is-dragging"
+            )}
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (!loading && totalImages < MAX_IMAGES) setDragging(true);
+            }}
+            onDragLeave={(event) => {
+              event.preventDefault();
+              setDragging(false);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              if (!loading) addFiles(Array.from(event.dataTransfer.files));
+            }}
+          >
+            <div className="creator-panel-head">
+              <h3>
+                <ImagePlus size={16} />
+                <span>{t("Photos & Media")}</span>
+              </h3>
+              <span className="creator-count-pill">
+                {totalImages}/{MAX_IMAGES}
+              </span>
+            </div>
+
+            <input
+              ref={inputRef}
+              type="file"
+              accept={ACCEPTED_TYPES.join(",")}
+              multiple
+              hidden
+              onChange={(event) => {
+                addFiles(Array.from(event.target.files || []));
+                event.target.value = "";
+              }}
             />
+
             {totalImages < MAX_IMAGES && (
               <button
                 type="button"
-                className="create-post-add-tile"
+                className="creator-dropzone"
                 onClick={openPicker}
                 disabled={loading}
-                aria-label={t("Add another photo")}
               >
-                <ImagePlus size={18} />
-                <span>{t("Add another")}</span>
+                <span className="creator-dropzone-icon">
+                  <UploadCloud size={22} />
+                </span>
+                <strong>
+                  {totalImages === 0
+                    ? t("Drag photos here or click to browse")
+                    : t("Add one more photo")}
+                </strong>
+                <span>{t("JPG, PNG, WebP, GIF, AVIF • Up to 2 MB each")}</span>
               </button>
             )}
-          </div>
-        )}
-      </section>
 
-      {/* Zone 4: Upcycling Metadata */}
-      <section className="create-post-meta-zone">
-        <h3 className="create-post-zone-title">
-          <Tag size={16} /> {t("Upcycling Details")}
-        </h3>
-
-        {/* Material Tags */}
-        <fieldset className="create-post-materials-fieldset">
-          <legend className="create-post-fieldset-legend">
-            <span>{t("Materials")}</span>
-            {tags.length > 0 && <span className="create-post-tag-count">{tags.length}</span>}
-          </legend>
-          <div className="create-post-material-chips" role="group" aria-label={t("Material tags")}>
-            {MATERIALS.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                className={cn("create-post-material-chip", tags.includes(tag) && "selected")}
-                aria-pressed={tags.includes(tag)}
-                onClick={() => toggleTag(tag)}
-                disabled={loading}
+            {totalImages > 0 && (
+              <div
+                className="creator-media-grid"
+                role="list"
+                aria-label={t("Photo previews")}
               >
-                #{t(tag)}
-                {tags.includes(tag) && <span className="create-post-chip-check" aria-hidden="true">✓</span>}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        {/* Impact & DIY Guide */}
-        <div className="create-post-meta-options">
-          <div className="create-post-toggle-row">
-            <div className="create-post-toggle-info">
-              <Zap size={16} />
-              <div>
-                <strong>{t("Impact Tracker")}</strong>
-                <span>{t("Estimate CO₂ saved, waste diverted")}</span>
-              </div>
-            </div>
-            <label className="create-post-switch" htmlFor="impact-toggle">
-              <input
-                type="checkbox"
-                id="impact-toggle"
-                defaultChecked
-                disabled={loading}
-              />
-              <span className="create-post-switch-slider" aria-hidden="true"></span>
-            </label>
-          </div>
-
-          <div className="create-post-toggle-row">
-            <div className="create-post-toggle-info">
-              <BookOpen size={16} />
-              <div>
-                <strong>{t("DIY Step-by-Step Guide")}</strong>
-                <span>{t("Add structured instructions for others to follow")}</span>
-              </div>
-            </div>
-            <label className="create-post-switch" htmlFor="diy-toggle">
-              <input
-                type="checkbox"
-                id="diy-toggle"
-                checked={showDiyGuide}
-                onChange={(e) => setShowDiyGuide(e.target.checked)}
-                disabled={loading}
-              />
-              <span className="create-post-switch-slider" aria-hidden="true"></span>
-            </label>
-          </div>
-        </div>
-
-        {/* DIY Guide Steps - Animated reveal */}
-        {showDiyGuide && (
-          <div className="create-post-diy-steps" role="group" aria-label={t("DIY Steps")}>
-            <div className="create-post-diy-header">
-              <h4>{t("DIY Guide Steps")}</h4>
-              <button
-                type="button"
-                className="create-post-add-step"
-                onClick={addDiyStep}
-                disabled={loading}
-                aria-label={t("Add step")}
-              >
-                <ImagePlus size={14} />
-                {t("Add step")}
-              </button>
-            </div>
-            <div className="create-post-steps-list">
-              {diySteps.map((step, index) => (
-                <div key={index} className="create-post-step-item">
-                  <span className="create-post-step-number">{index + 1}</span>
-                  <textarea
-                    value={step}
-                    onChange={(e) => updateDiyStep(index, e.target.value)}
-                    placeholder={t("Describe this step…")}
-                    rows={2}
-                    disabled={loading}
-                    aria-label={`${t("Step")} ${index + 1}`}
-                  />
-                  {diySteps.length > 1 && (
+                {existingImages.map((url, index) => (
+                  <div
+                    key={`${url}-${index}`}
+                    className="creator-media-tile"
+                    role="listitem"
+                  >
+                    <img
+                      src={url}
+                      alt={`${t("Selected photo")} ${index + 1}`}
+                      loading="lazy"
+                    />
+                    {index === 0 && (
+                      <span className="creator-media-badge">{t("Cover")}</span>
+                    )}
                     <button
                       type="button"
-                      className="create-post-remove-step"
-                      onClick={() => removeDiyStep(index)}
+                      className="creator-media-remove"
+                      onClick={() => removeExistingImage(url)}
+                      aria-label={t("Remove image")}
                       disabled={loading}
-                      aria-label={`${t("Remove step")} ${index + 1}`}
                     >
-                      <X size={12} />
+                      <X size={13} />
                     </button>
-                  )}
-                </div>
-              ))}
+                  </div>
+                ))}
+                {media.map((item, index) => (
+                  <div
+                    key={item.preview}
+                    className="creator-media-tile"
+                    role="listitem"
+                  >
+                    <img
+                      src={item.preview}
+                      alt={`${t("Selected photo")} ${existingImages.length + index + 1}`}
+                    />
+                    {existingImages.length === 0 && index === 0 && (
+                      <span className="creator-media-badge">{t("Cover")}</span>
+                    )}
+                    <span className="creator-media-size">
+                      {formatBytes(item.file.size)}
+                    </span>
+                    <button
+                      type="button"
+                      className="creator-media-remove"
+                      onClick={() => removeMedia(index)}
+                      aria-label={t("Remove image")}
+                      disabled={loading}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Material Tags Card */}
+          <div className="creator-panel">
+            <div className="creator-panel-head">
+              <h3>
+                <Tag size={16} />
+                <span>{t("Materials")}</span>
+              </h3>
+              {tags.length > 0 && (
+                <span className="creator-count-pill is-accent">
+                  {tags.length} {t("selected")}
+                </span>
+              )}
+            </div>
+            <p className="creator-panel-desc">
+              {t("Tag the materials you reused so others can discover your build.")}
+            </p>
+            <div
+              className="creator-tags-grid"
+              role="group"
+              aria-label={t("Material tags")}
+            >
+              {MATERIALS.map((tag) => {
+                const selected = tags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={cn("creator-tag-chip", selected && "is-selected")}
+                    aria-pressed={selected}
+                    onClick={() => toggleTag(tag)}
+                    disabled={loading}
+                  >
+                    <span>#{t(tag)}</span>
+                    {selected && <Check size={13} aria-hidden="true" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
-      </section>
 
-      {/* Footer Actions */}
-      <footer className="create-post-footer">
-        <p className="create-post-footer-note">
-          {t(isEdit ? "Your changes will be visible to everyone." : "Your post is public. Be kind and keep it useful.")}
-        </p>
-        <div className="create-post-footer-actions">
-          <Link
-            href={isEdit && postId ? `/post/${postId}` : "/"}
-            className="create-post-cancel"
+          {/* Interactive Eco-Impact Card */}
+          <div className="creator-panel creator-impact-panel">
+            <div className="creator-panel-head">
+              <h3>
+                <Zap size={16} />
+                <span>{t("Impact Tracker")}</span>
+              </h3>
+              <label className="creator-switch" htmlFor="impact-toggle">
+                <input
+                  type="checkbox"
+                  id="impact-toggle"
+                  checked={impactEnabled}
+                  onChange={(e) => setImpactEnabled(e.target.checked)}
+                  disabled={loading}
+                />
+                <span className="creator-switch-track" aria-hidden="true" />
+              </label>
+            </div>
+            <p className="creator-panel-desc">
+              {t("Estimate CO₂ saved and waste diverted by this upcycling build.")}
+            </p>
+            {impactEnabled && (
+              <div className="creator-impact-metrics">
+                <div className="creator-impact-metric">
+                  <Leaf size={15} />
+                  <strong>{estimatedImpact.co2} kg</strong>
+                  <span>{t("Est. CO₂ saved")}</span>
+                </div>
+                <div className="creator-impact-metric">
+                  <Sparkles size={15} />
+                  <strong>{estimatedImpact.wasteKg} kg</strong>
+                  <span>{t("Waste diverted")}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Publish Readiness Checklist */}
+          <div className="creator-panel creator-checklist-panel">
+            <div className="creator-panel-head">
+              <h3>
+                <CheckCircle2 size={16} />
+                <span>{t("Publish checklist")}</span>
+              </h3>
+            </div>
+            <ul className="creator-checklist">
+              <li className={cn(hasStory && "is-done")}>
+                <span className="creator-check-dot">
+                  {hasStory && <Check size={11} />}
+                </span>
+                <span>{t("Write your upcycling story")}</span>
+              </li>
+              <li className={cn(tags.length > 0 && "is-done")}>
+                <span className="creator-check-dot">
+                  {tags.length > 0 && <Check size={11} />}
+                </span>
+                <span>{t("Select materials (recommended)")}</span>
+              </li>
+              <li className={cn(totalImages > 0 && "is-done")}>
+                <span className="creator-check-dot">
+                  {totalImages > 0 && <Check size={11} />}
+                </span>
+                <span>{t("Add photos (optional)")}</span>
+              </li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      {/* Mobile Sticky Bottom Action Bar */}
+      <footer className="creator-mobile-bar">
+        {isModal && onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="creator-cancel-btn"
+            disabled={loading}
           >
             {t("Cancel")}
+          </button>
+        ) : (
+          <Link href={backHref} className="creator-cancel-btn">
+            {t("Cancel")}
           </Link>
-          <button type="submit" className="create-post-submit" disabled={loading}>
-            {loading ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : isEdit ? (
-              <Save size={16} />
-            ) : (
-              <Send size={16} />
-            )}
+        )}
+        <button
+          type="submit"
+          className="creator-publish-btn"
+          disabled={loading}
+        >
+          {loading ? (
+            <Loader2 size={15} className="animate-spin" />
+          ) : isEdit ? (
+            <Save size={15} />
+          ) : (
+            <Send size={15} />
+          )}
+          <span>
             {loading
               ? t(isEdit ? "Saving…" : "Publishing…")
               : t(isEdit ? "Save changes" : "Publish post")}
-          </button>
-        </div>
+          </span>
+        </button>
       </footer>
     </form>
   );

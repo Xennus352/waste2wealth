@@ -23,7 +23,6 @@ import { usePreferences } from "@/context/PreferencesContext";
 import LiquidBlob from "@/components/visual/LiquidBlob";
 import ThreeDBinViewer from "@/components/ThreeDBinViewer";
 import ThreeDBottleViewer from "@/components/ThreeDBottleViewer";
-import EcoPuzzleBox from "@/components/pages/EcoPuzzleBox";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -1277,8 +1276,6 @@ export default function EcoRecycleLanding() {
           </nav>
         </div>
       </footer>
-
-      <EcoPuzzleBox />
     </div>
   );
 }

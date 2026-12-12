@@ -82,6 +82,13 @@ export default function Navbar() {
       ? [{ href: "/admin", label: "Admin", icon: ShieldCheck }]
       : []),
   ];
+  const isImmersiveRoute =
+    pathname === "/auth/login" ||
+    pathname === "/auth/sign-up" ||
+    pathname === "/auth/forgot-password" ||
+    pathname === "/community/create" ||
+    /^\/post\/[^/]+\/edit$/.test(pathname);
+
   const inAdmin = pathname.startsWith("/admin");
   const activeAdmin = pathname.split("/")[2] || "overview";
   const current = inAdmin
@@ -93,6 +100,11 @@ export default function Navbar() {
             ? pathname === "/"
             : pathname === link.href || pathname.startsWith(`${link.href}/`),
         )?.label || "Community";
+
+  if (isImmersiveRoute) {
+    return null;
+  }
+
   return (
     <>
       <a href="#main-content" className="skip-link">

@@ -14,12 +14,10 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
   const { animations } = usePreferences();
   const containerRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const wipeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = containerRef.current;
     const bar = barRef.current;
-    const wipe = wipeRef.current;
     if (!el) return;
 
     const prefersReduced =
@@ -30,9 +28,8 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
       window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
 
     if (!animations || prefersReduced) {
-      gsap.set(el, { opacity: 1, y: 0, scale: 1, filter: "none", clearProps: "all" });
+      gsap.set(el, { opacity: 1, y: 0, clearProps: "all" });
       if (bar) gsap.set(bar, { opacity: 0, scaleX: 0 });
-      if (wipe) gsap.set(wipe, { opacity: 0, yPercent: -130 });
       return;
     }
 
@@ -41,57 +38,44 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
         gsap.fromTo(
           bar,
           { scaleX: 0, opacity: 1, transformOrigin: "left center" },
-          { scaleX: 1, opacity: 0, duration: 0.7, ease: "power2.out" }
+          { scaleX: 1, opacity: 0, duration: 0.48, ease: "power2.out" }
         );
       }
 
-      if (!compact && wipe) {
-        gsap.fromTo(
-          wipe,
-          { yPercent: -130, opacity: 0.85 },
-          {
-            yPercent: 130,
-            opacity: 0,
-            duration: 0.9,
-            ease: "power2.inOut",
-            clearProps: "transform,opacity",
-          }
-        );
-      }
+      const revealEls = el.querySelectorAll<HTMLElement>("[data-gsap='reveal']");
 
       gsap.fromTo(
         el,
-        compact
-          ? { opacity: 0, y: 10 }
-          : { opacity: 0, y: 22, scale: 0.995 },
+        { opacity: 0, y: compact ? 8 : 12 },
         {
           opacity: 1,
           y: 0,
-          scale: 1,
-          duration: compact ? 0.34 : 0.58,
+          duration: compact ? 0.24 : 0.36,
           ease: "power3.out",
+          force3D: true,
           clearProps: "transform",
           onComplete: () => {
-            ScrollTrigger.refresh();
+            if (revealEls.length > 0) {
+              ScrollTrigger.refresh();
+            }
           },
         }
       );
 
-      // Animate any explicit scroll-reveal blocks on the current page
-      const revealEls = el.querySelectorAll<HTMLElement>("[data-gsap='reveal']");
       revealEls.forEach((target) => {
         gsap.fromTo(
           target,
-          { opacity: 0, y: 24 },
+          { opacity: 0, y: 18 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.65,
+            duration: 0.52,
             ease: "power3.out",
+            force3D: true,
             clearProps: "transform",
             scrollTrigger: {
               trigger: target,
-              start: "top 88%",
+              start: "top 90%",
               once: true,
             },
           }
@@ -107,9 +91,8 @@ export default function AppMotion({ children }: { children: React.ReactNode }) {
       <div
         ref={barRef}
         aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-0 right-0 z-[60] h-[3px] opacity-0 bg-gradient-to-r from-emerald-400 via-lime-300 to-teal-300 shadow-[0_0_18px_rgba(52,211,153,0.9)]"
+        className="pointer-events-none fixed top-0 left-0 right-0 z-[60] h-[3px] opacity-0 bg-gradient-to-r from-emerald-400 via-lime-300 to-teal-300 shadow-[0_0_14px_rgba(52,211,153,0.75)]"
       />
-      <div ref={wipeRef} aria-hidden="true" className="route-liquid" />
       <div ref={containerRef} key={path} className="app-page-transition">
         {children}
       </div>

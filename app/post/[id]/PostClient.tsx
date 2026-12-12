@@ -97,7 +97,7 @@ export default function PostClient({
             <ArrowLeft size={16} />
             {t("Back to community")}
           </Link>
-          <Link href="/community/create" className="app-button">
+          <Link href="/?compose=1" className="app-button">
             <Plus size={16} />
             {t("Share your own project")}
           </Link>
